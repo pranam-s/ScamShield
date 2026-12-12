@@ -46,7 +46,7 @@ jobs:
             --fail-under=90
 
   frontend:
-    name: Frontend (Expo SDK 57): type-check, tests, dead-code
+    name: "Frontend (Expo SDK 57): type-check, tests, dead-code"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
