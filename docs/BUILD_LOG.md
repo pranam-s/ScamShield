@@ -138,4 +138,35 @@ required, found by typecheck and by reading installed package code:
   Node 26 with the Expo SDK 58 target label (`actions/setup-node@v7`).
   README/PRD/design/AGENTS/STATUS/AUDIT/EVALUATION/CHANGELOG were updated
   from the verified local run: 97 tests passed, 100% core coverage (362/362
-  statements), 98% total (446/455), ruff/mypy/deptry/vulture clean.
+  statements), 98% total (448/457), ruff/mypy/deptry/vulture clean.
+
+### Real training run and model verification (2026-12-23)
+
+- **Trained the classifier on CPU.** `uv run python src/train.py` ran 3
+  epochs on 1,120 training records and evaluated on 125 held-out records
+  (unstratified 90/10 split, seed 42) in 402.5 s wall-clock (6 min 42.5 s;
+  Trainer runtime 374 s) on Windows, Python 3.14.8, torch 2.16.0+cpu,
+  transformers 5.27.1, datasets 5.2.0, accelerate 1.16.0, Intel Core Ultra
+  9 285H (16 logical cores), CPU-only. Log: `logs/train-2026-12-23.log`
+  (gitignored).
+- **Recorded the metrics.** `model/scam_detector/metrics.json`: accuracy
+  0.992, precision 0.9836065573770492, recall 1.0, F1 0.9917355371900827,
+  macro-F1 0.9919917996027933, eval examples 125, confusion tn=64, fp=1,
+  fn=0, tp=60. Losses from the log: epoch-3 eval_loss 0.04397; Trainer
+  train_loss 0.1094; final logged step loss 0.01483 at step 210.
+- **Added confusion counts to `metrics.json`.** `_confusion_counts` in
+  `src/train.py` computes tn/fp/fn/tp; `compute_metrics` still returns only
+  the five Trainer metrics. Tests cover the counts and exact metric keys.
+- **Verified end to end.** `backend.load_model()` loaded the fine-tuned
+  weights and tokenizer from `model/scam_detector/`; `predict_scam()` scored
+  a bank/OTP scam-like sample at 0.995699 (Scam, red) and a family-dinner
+  sample at 0.006734 (Safe, green); `GET /model-info/` returned the SQLite
+  metadata: accuracy 0.992, 3 epochs, 2 labels, dataset version 1.0,
+  training_date 2026-12-22 18:50:57 UTC. `scam_calls.db` is gitignored.
+- **Packaged weights outside git.** `model/` stays gitignored; the trained
+  `model/scam_detector/` folder (weights, tokenizer/config, `metrics.json`)
+  was zipped as `scamshield-distilbert-scam-detector-v1.0.zip` (246,914,783
+  bytes, SHA256 `84c8ef00b91ac967549ba86d904cfa1926928d08233d20c10e9ceab4fff6824d`)
+  for a GitHub release asset. The 125-record unstratified eval split from a
+  synthetic-style dataset with one seed has wide uncertainty; these are
+  smoke-test numbers, not proof of real-world generalization.

@@ -15,35 +15,69 @@ repository. Nothing here is estimated or projected.
 * **Data:** `src/dataset.csv`: 1,245 labelled records (before feedback
   augmentation), split 90/10 train/eval with `seed=42` for reproducibility.
 * **Metrics:** accuracy, precision, recall, F1 and macro-F1 computed in
-  NumPy on the held-out eval split (`compute_metrics`); the `evaluate`
-  dependency was removed in 2026-12.
+  NumPy on the held-out eval split (`compute_metrics`); confusion counts
+  (tn/fp/fn/tp) are computed separately and written to `metrics.json`.
+  The `evaluate` dependency was removed in 2026-12.
 * **Where results live:** after training, accuracy + dataset version +
   epoch count are written to the SQLite `model_metadata` table and served by
   `GET /model-info/`; `model/scam_detector/metrics.json` also records all
-  five metrics and the eval example count.
+  five metrics, the eval example count and the confusion counts.
 
-### Current status (honest)
+### Trained model (real CPU run, 2026-12-23)
 
-**No trained weights are present in the repository** (`model/scam_detector/`
-is gitignored, by design; model binaries don't belong in git). Consequently
-**no accuracy number is claimed in any documentation**: run
-`uv run python src/train.py` to produce a model and metrics, then check
-`uv run python -c "import db; print(db.load_feedback_data())"` or
-`GET /model-info/` after a backend start. The `/model-info/` endpoint
-returns `"No model metadata found"` until a training run has completed,
-which is itself a useful integration check.
+Trained on this machine with `uv run python src/train.py` (CPU-only
+Windows, Intel Core Ultra 9 285H with 16 logical cores, 32 GB RAM,
+Python 3.14.8, torch 2.16.0+cpu, transformers 5.27.1, datasets 5.2.0,
+accelerate 1.16.0, uv 0.14.0; `HF_HUB_DISABLE_TELEMETRY=1`,
+`TOKENIZERS_PARALLELISM=false`). Wall-clock was **402.5 s (6 min 42.5 s)**
+including download/load; Trainer `train_runtime` was 374 s. Log:
+`logs/train-2026-12-23.log` (gitignored).
 
-Until a training run is done, the backend falls back to the *untrained*
-base model and logs a warning. Detection results from the fallback are not
-meaningful and must not be demoed.
+Data split: 1,245 records -> 1,120 train / 125 eval (unstratified
+`train_test_split(test_size=0.1, seed=42)`; eval has 60 scam and 65 normal
+records). Training ran 3 epochs, batch 16, LR 2e-5 with linear decay and
+no warmup, weight decay 0.01, dynamic padding. Final losses from the log:
+`eval_loss` 0.04397 at epoch 3; Trainer `train_loss` 0.1094; final logged
+step loss 0.01483 at step 210.
+
+Exact values from `model/scam_detector/metrics.json`:
+
+| Metric | Value |
+|---|---|
+| Accuracy | 0.992 |
+| Precision (scam) | 0.9836065573770492 |
+| Recall (scam) | 1.0 |
+| F1 (scam) | 0.9917355371900827 |
+| Macro-F1 | 0.9919917996027933 |
+| Eval examples | 125 |
+
+Confusion matrix (rows = true label, columns = predicted label):
+
+| | Predicted normal (0) | Predicted scam (1) |
+|---|---|---|
+| True normal (0) | TN = 64 | FP = 1 |
+| True scam (1) | FN = 0 | TP = 60 |
+
+Weights are not committed to the repository (`model/` is gitignored). They
+are packaged as the `scamshield-distilbert-scam-detector-v1.0.zip` GitHub
+release asset, whose top-level `scam_detector/` folder contains the weights,
+tokenizer/config files and `metrics.json`; extract it into `model/`.
+
+**Caveat:** the eval split is a single unstratified 125-record sample from
+a small synthetic-style dataset with one seed. One false positive is the
+only error in this split, so the numbers have wide uncertainty and do not
+establish real-world generalization; re-runs may also vary with hardware
+and library versions. On a fresh clone without weights, the backend still
+falls back to the untrained base model and logs a warning until weights
+are extracted or training is run.
 
 ## 2. System-level evaluation
 
 Current offline suite (verified locally 2026-12-23, Python 3.14.8, torch
 2.16.0+cpu, transformers 5.27.1): **97 passed**, 2 upstream warnings;
 the core coverage gate measures **100% (362/362 statements)**, full
-`--cov=src` total is **98% (446/455)**, and `train.py` is **90%**
-(93 stmts, 9 missed); ruff check/format, mypy, deptry and vulture are clean.
+`--cov=src` total is **98% (448/457)**, and `train.py` is **91%**
+(95 stmts, 9 missed); ruff check/format, mypy, deptry and vulture are clean.
 See docs/STATUS.md for details.
 
 ### Historical table (2026-09-14 run)
@@ -110,11 +144,12 @@ integration test, not a gate exemption.
    for the same text, retraining keeps the feedback label (feedback is
    concatenated last and duplicates are dropped, keeping the last
    occurrence).
-9. **Small eval split; richer metrics now recorded.** `metrics.json` now
-   records accuracy, precision, recall, F1 and macro-F1 (NumPy, argmax),
-   replacing the removed `evaluate` dependency. The dataset/split are
-   still small and synthetic, and no trained weights are committed; treat
-   any absolute metric cautiously until a real training run is recorded.
+9. **Small eval split; honest metrics recorded.** `metrics.json` records
+   accuracy, precision, recall, F1, macro-F1 and confusion counts
+   (tn/fp/fn/tp) from one real CPU run on a single unstratified 125-record
+   eval split (60 scam / 65 normal). The dataset is small and synthetic-style,
+   and the weights are not committed; treat the numbers as a smoke-test
+   baseline, not evidence of real-world generalization.
 
 ## 4. How to reproduce
 
@@ -122,6 +157,13 @@ integration test, not a gate exemption.
 uv sync
 uv run pytest --cov=src --cov-report=term-missing   # tables in section 2
 uv run coverage report --include='src/predict.py,src/backend.py,src/dataset_setup.py,src/db.py,src/config.py' --fail-under=90
-uv run python src/train.py                          # produce real model + metrics
+# Option A: extract the release asset into model/ (creates model/scam_detector/):
+#   unzip scamshield-distilbert-scam-detector-v1.0.zip -d .
+# Option B: train locally on CPU (3 epochs; writes model/scam_detector/metrics.json):
+uv run python src/train.py
 uv run python src/backend.py                        # then GET /model-info/
 ```
+
+The first training run downloads `distilbert-base-uncased` from Hugging
+Face Hub into `hf_models/` (gitignored). The 2026-12-23 run above took
+402.5 s wall-clock on the CPU machine described in its section.

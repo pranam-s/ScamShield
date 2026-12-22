@@ -94,21 +94,39 @@ uv run pytest        # optional: run the test suite (offline, no model needed)
 
 No trained weights are committed to the repository. Without them the
 backend falls back to the *untrained* base model and logs a loud warning;
-its scores are not meaningful and must not be demoed. Produce real weights
-locally with:
+its scores are not meaningful and must not be demoed. Get real weights in
+one of two ways:
 
 ```bash
 uv run python src/train.py            # trains on src/dataset.csv (1,245 labelled records)
 ```
 
 Training saves the model and tokenizer to `model/scam_detector/`, writes
-`metrics.json` there (accuracy, precision, recall, F1, macro-F1 and eval
-example count), and records accuracy and metadata in SQLite
-(`model_metadata`, served by `/model-info/`). Alternatively, download the
-`scamshield-distilbert-scam-detector-v1.0.zip` release asset when it is
-attached to a GitHub release and extract it into `model/` (the archive's
-top-level `scam_detector/` folder creates `model/scam_detector/`).
+`metrics.json` there (accuracy, precision, recall, F1, macro-F1, confusion
+counts `tn`/`fp`/`fn`/`tp` and eval example count), and records accuracy
+and metadata in SQLite (`model_metadata`, served by `/model-info/`).
+Alternatively, download the `scamshield-distilbert-scam-detector-v1.0.zip`
+release asset when it is attached to a GitHub release and extract it into
+`model/` (the archive's top-level `scam_detector/` folder creates
+`model/scam_detector/` and includes `metrics.json`).
 To fold in user feedback later: `PYTHONPATH=src uv run python -c "from train import train_model; train_model(retrain=True)"`.
+
+Measured on the real 2026-12-23 CPU run (3 epochs, 1,120 training records,
+125 held-out eval records; wall-clock 402.5 s including download/load):
+
+| Metric | Value |
+|---|---|
+| Accuracy | 0.992 |
+| Precision (scam) | 0.9836 |
+| Recall (scam) | 1.0 |
+| F1 (scam) | 0.9917 |
+| Macro-F1 | 0.9920 |
+
+Confusion matrix: TN = 64, FP = 1, FN = 0, TP = 60 (true normal 65, true
+scam 60). The eval split is one unstratified 125-record sample from a
+small synthetic-style dataset, so the numbers carry wide uncertainty and
+are not a real-world generalization claim. See
+[EVALUATION.md](EVALUATION.md) for full precision and caveats.
 
 ### Run the backend API
 
@@ -197,8 +215,9 @@ coding conventions.
 
 ## Roadmap
 
-* Train and ship the fine-tuned weights (the repo refuses to fake this:
-  `/model-info/` stays empty until a real run).
+* Publish the trained weights as a GitHub release asset (the weights stay
+  out of git; the model trained on 2026-12-23 and its metrics are recorded
+  in [EVALUATION.md](EVALUATION.md)).
 * On-device inference so audio never leaves the phone.
 * A user toggle for contributing feedback data to retraining.
 * Multilingual training data (the STT language is already configurable).

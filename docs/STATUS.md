@@ -1,8 +1,10 @@
 # Status: honest state
 
 Updated: 2026-12-23 (IST): backend modernization (Python 3.14, dependency
-refresh, Gradio demo removed, optional API-key auth, NumPy metrics). GitHub
-Actions stays enabled; repository recreated from the cleaned history.
+refresh, Gradio demo removed, optional API-key auth, NumPy metrics) plus a
+real CPU training run of the DistilBERT model, end-to-end model
+verification, and release-asset packaging. GitHub Actions stays enabled;
+repository recreated from the cleaned history.
 
 Last full local backend gate record: 2026-12-23 (IST). All commands below
 were executed on this repository; nothing is projected. Frontend numbers
@@ -20,8 +22,34 @@ Backend (Windows, Python 3.14.8, uv 0.14.0, uv-managed venv):
 | `uv run mypy src` | 0 diagnostics (6 files) |
 | `uv run deptry .` | no issues (pydantic/numpy declared; DEP002 ignores audioop-lts and accelerate, both required at runtime) |
 | `uv run vulture src --min-confidence 80` | clean |
-| `uv run pytest --cov=src --cov-report=term-missing` | **97 passed, 2 warnings** in 5.56s (both upstream-internal: starlette's anyio alias via its testclient, SpeechRecognition's aifc notice; offline, no model downloads) |
-| Coverage gate (predict, backend, dataset_setup, db, config ≥ 90%) | **100% (362/362 statements)**; full `--cov=src` matrix TOTAL 98% (446/455); `train.py` 90% (93 stmts, 9 missed) and excluded from the gate by recorded decision (untested lines need a real model download/training run) |
+| `uv run pytest --cov=src --cov-report=term-missing` | **97 passed, 2 warnings** in 4.04s (both upstream-internal: starlette's anyio alias via its testclient, SpeechRecognition's aifc notice; offline, no model downloads) |
+| Coverage gate (predict, backend, dataset_setup, db, config ≥ 90%) | **100% (362/362 statements)**; full `--cov=src` matrix TOTAL 98% (448/457); `train.py` 91% (95 stmts, 9 missed) and excluded from the gate by recorded decision (untested lines need a real model download/training run) |
+
+## Real training and model verification, 2026-12-23 (IST)
+
+Command: `uv --directory L:\projects\ScamShield run python src/train.py`
+(equivalent to `uv run python src/train.py` from the repo root), with
+`HF_HUB_DISABLE_TELEMETRY=1` and `TOKENIZERS_PARALLELISM=false`. Log:
+`logs/train-2026-12-23.log` (gitignored).
+
+| Item | Result |
+|---|---|
+| Machine / stack | Windows, Intel Core Ultra 9 285H (16 logical cores), 32 GB RAM, CPU-only; Python 3.14.8, uv 0.14.0, torch 2.16.0+cpu, transformers 5.27.1, datasets 5.2.0, accelerate 1.16.0 |
+| Wall-clock | **402.5 s (6 min 42.5 s)** including model download/load; Trainer `train_runtime` 374 s |
+| Data / schedule | 1,245 records → 1,120 train / 125 eval (unstratified 90/10 split, seed 42; eval 60 scam / 65 normal); 3 epochs, batch 16, LR 2e-5, dynamic padding |
+| Loss (log) | epoch-3 `eval_loss` 0.04397; Trainer summary `train_loss` 0.1094; final logged step loss 0.01483 at step 210 |
+| Eval metrics (`metrics.json`) | accuracy **0.992**, precision **0.9836065573770492**, recall **1.0**, F1 **0.9917355371900827**, macro-F1 **0.9919917996027933**, eval_examples 125 |
+| Confusion counts (`metrics.json`) | tn **64**, fp **1**, fn **0**, tp **60** |
+| Model load | `backend.load_model()` returned the fine-tuned model from `model/scam_detector/` (fine-tuned path, not base fallback; DistilBertForSequenceClassification, 2 labels; DistilBertTokenizer, vocab 30522) |
+| `predict_scam()` | scam-like bank/OTP sample → 0.995699 (`Scam`, red); family-dinner sample → 0.006734 (`Safe`, green) |
+| `/model-info/` (TestClient lifespan) | 200: `{"model_name":"distilbert-base-uncased","training_date":"2026-12-22 18:50:57","dataset_version":"1.0","accuracy":0.992,"training_epochs":3,"number_labels":2}` (SQLite UTC timestamp; row in gitignored `scam_calls.db`) |
+| Release asset | `model/scam_detector/` (weights, tokenizer/config, `metrics.json`) zipped as `scamshield-distilbert-scam-detector-v1.0.zip`, 246,914,783 bytes, SHA256 `84c8ef00b91ac967549ba86d904cfa1926928d08233d20c10e9ceab4fff6824d`; stored outside git, not committed |
+
+Caveat: one unstratified 125-record eval split from a small synthetic-style
+dataset and one seed; the metrics have wide uncertainty and are not a
+real-world generalization claim. Weights are not committed, so a fresh
+clone still falls back to the untrained base model until the release asset
+is extracted into `model/` or training is run.
 
 Frontend record (2026-09-18, checked-in Expo SDK 57 tree: expo 57.0.24,
 react-native 0.86.3, react 19.2.3, jest-expo 57.0.5):
@@ -72,9 +100,15 @@ image that rendered at full intrinsic size.
 
 ## Known residuals (deliberate, documented)
 
-- **No trained model.** `/model-info/` stays empty until someone runs
-  `uv run python src/train.py`; base-model scores are not meaningful and
-  are labelled as such everywhere.
+- **Weights stay out of git; eval split is small.** A real fine-tuned
+  model was trained and verified locally on 2026-12-23 (metrics above and
+  in EVALUATION.md), but `model/` is gitignored, so a fresh clone still
+  falls back to the untrained base model until the
+  `scamshield-distilbert-scam-detector-v1.0.zip` release asset is extracted
+  into `model/` or `uv run python src/train.py` is run. The 125-record
+  unstratified eval split comes from a small synthetic-style dataset with
+  one seed; treat the metrics as a smoke-test baseline, not real-world
+  accuracy.
 - **2 upstream warnings** remain (starlette/anyio, SpeechRecognition/aifc);
   not suppressible at this repo without hiding upstream defects.
 - **Optional API-key auth is not sent by the frontend.** Setting

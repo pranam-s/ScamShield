@@ -15,7 +15,18 @@ commit history; the prototype was built 2025-02 and hardened 2026-09.
 - `accelerate>=1.16.0` dependency (required at runtime by transformers 5.x
   `Trainer`); deptry DEP002 documents the indirect runtime import.
 - Training writes `model/scam_detector/metrics.json` with accuracy,
-  precision, recall, F1, macro-F1 and eval example count.
+  precision, recall, F1, macro-F1, eval example count and confusion counts
+  (`tn`/`fp`/`fn`/`tp`); `compute_metrics` still returns only the five
+  Trainer metrics. `_confusion_counts` computes the counts separately.
+- Real CPU training run (2026-12-23, 3 epochs, 1,120 train / 125 eval
+  records, 402.5 s wall-clock on Windows/Python 3.14.8/torch 2.16.0+cpu):
+  accuracy 0.992, precision 0.9836065573770492, recall 1.0, F1
+  0.9917355371900827, macro-F1 0.9919917996027933; tn 64, fp 1, fn 0,
+  tp 60. Verified `backend.load_model()`, `predict_scam()` and
+  `GET /model-info/` against the fine-tuned weights.
+- Release asset packaging: `model/scam_detector/` (weights, tokenizer/config
+  and `metrics.json`) is distributed as
+  `scamshield-distilbert-scam-detector-v1.0.zip`; weights stay out of git.
 
 ### Changed
 
@@ -39,7 +50,9 @@ commit history; the prototype was built 2025-02 and hardened 2026-09.
   v7); Python job runs 3.14 only.
 - README/PRD/design/AGENTS/EVALUATION/STATUS/AUDIT/BUILD_LOG updated for
   3.14, API-key auth, model metrics, the SDK 58/Node 26 target, and the
-  verified local gates (97 tests, 100% core coverage, 98% total).
+  verified local gates (97 tests, 100% core coverage, 98% total, train.py
+  91%); EVALUATION/README/STATUS/BUILD_LOG also record the real training
+  run, metrics and eval caveats.
 
 ### Removed
 
