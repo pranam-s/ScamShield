@@ -168,12 +168,11 @@ uv run deptry .                    # dependency hygiene (config in pyproject)
 uvx vulture src --min-confidence 80   # dead code
 ```
 
-CI (`.github/workflows/ci.yml`) runs the Python gates on 3.12/3.13, the
-coverage floor (≥90 % on core modules), and a frontend job (tsc, jest,
-knip). GitHub Actions is disabled on this repository (see the CI note at
-the end of this file), so the gates run locally; every
-command was executed and green at the current HEAD
-([docs/STATUS.md](docs/STATUS.md) has the numbers).
+CI (`.github/workflows/ci.yml`) runs on GitHub-hosted runners for pushes to
+`main` and pull requests: Python lint, format check, type-check, pytest and
+the ≥90 % core coverage floor on 3.12 and 3.13, plus the frontend job (tsc,
+jest, knip). The local gate commands and measured numbers are recorded in
+[docs/STATUS.md](docs/STATUS.md).
 
 See [docs/AUDIT.md](docs/AUDIT.md) for the codebase audit,
 [docs/design.md](docs/design.md) for the HLD/LLD,
@@ -197,9 +196,9 @@ coding conventions.
 
 See [LICENSE](LICENSE).
 
-## CI note (2026-09-16)
+## CI
 
-GitHub Actions is disabled on this repository to keep spend at zero.
-Every quality gate was verified by local execution at the recorded HEAD.
-If remote CI is ever wanted, a self-hosted runner covers it without paid
-minutes (re-enable Actions in the repository settings).
+The workflow is in `.github/workflows/ci.yml` and runs on every push to
+`main` and on pull requests. On GitHub-hosted runners it runs the Python
+gates on 3.12 and 3.13 (ruff check, ruff format --check, mypy, pytest, core
+coverage floor ≥90 %) and the frontend job (npm ci, tsc, jest, knip).

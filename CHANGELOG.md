@@ -3,6 +3,16 @@
 All notable changes to ScamShield, newest first. Dates come from the
 commit history; the prototype was built 2025-02 and hardened 2026-09.
 
+## 2026-12-22 (repository recreation)
+
+### Changed
+
+- Repository recreated from the cleaned history; GitHub Actions enabled on
+  GitHub-hosted runners for pushes to `main` and pull requests
+  (Python 3.12/3.13 and Expo frontend jobs).
+- README and STATUS CI wording updated to match the enabled workflow;
+  SECURITY.md added for private vulnerability reporting.
+
 ## 2026-09-18 (SDK 57 upgrade and hardening)
 
 ### Added

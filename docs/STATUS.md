@@ -1,6 +1,9 @@
 # Status: honest state
 
-Updated: 2026-09-18 (IST), all work complete. The Expo
+Updated: 2026-12-22 (IST): GitHub Actions enabled; repository recreated
+from the cleaned history.
+
+Last full local gate record: 2026-09-18 (IST), all work complete. The Expo
 frontend moved from SDK 52 to SDK 57 (docs/adr/0001), the Python-side
 sqlite3 datetime-adapter warnings were fixed at the boundary, dead-code
 tooling runs clean on both sides, and every gate was re-run from a clean
@@ -33,11 +36,10 @@ jest-expo 57.0.5):
 | `npx expo export --platform web` | production build succeeds, all routes |
 
 CI (`.github/workflows/ci.yml`): Python matrix (3.12/3.13) with the gates
-above plus the coverage floor, and a new frontend job (npm ci, tsc, jest,
-knip). Every job's commands were executed locally and are green; GitHub
-Actions stays disabled on the repository to keep spend at zero. Local
-Python verification ran on 3.14; CI keeps the recorded
-3.12/3.13 matrix.
+above plus the coverage floor, and the frontend job (npm ci, tsc, jest,
+knip). GitHub Actions is enabled and runs on pushes to `main` and pull
+requests. The 2026-09-18 numbers above were recorded from local runs on
+Python 3.14; CI uses the recorded 3.12/3.13 matrix.
 
 ## Feature run (2026-09-18, real evidence)
 
