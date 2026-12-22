@@ -93,8 +93,9 @@ remaining Dependabot alerts on the frontend transitive tree.
   The plist override also needs a real native prebuild/EAS build check
   (iOS prebuild cannot run on this Windows machine).
 - Root CI (`.github/workflows/ci.yml`) and root docs are intentionally
-  untouched by this ADR's change set; CI still pins Node 22 and labels the
-  frontend job SDK 57, so a follow-up should move it to Node 26 / SDK 58.
+  untouched by this ADR's change set; on the integration branch CI is already
+  updated to Node 26 and the `Frontend (Expo SDK 58)` job, so no follow-up
+  is needed.
 - Older frontend tooling that still expects SDK 57 types or the removed
   `expo-router/build/react-navigation/*` imports must use the supported
   `expo-router/react-navigation` path.
