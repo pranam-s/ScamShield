@@ -1,15 +1,15 @@
 # Status: honest state
 
 Updated: 2026-12-23 (IST): backend modernization (Python 3.14, dependency
-refresh, Gradio demo removed, optional API-key auth, NumPy metrics) plus a
-real CPU training run of the DistilBERT model, end-to-end model
-verification, and release-asset packaging. GitHub Actions stays enabled;
-repository recreated from the cleaned history.
+refresh, Gradio demo removed, optional API-key auth, NumPy metrics), the
+Expo frontend upgrade to SDK 58 on Node 26, a real CPU training run of the
+DistilBERT model, end-to-end model verification, and release-asset
+packaging. GitHub Actions stays enabled; repository recreated from the
+cleaned history.
 
-Last full local backend gate record: 2026-12-23 (IST). All commands below
-were executed on this repository; nothing is projected. Frontend numbers
-are the 2026-09-18 record on the checked-in SDK 57 tree; the next frontend
-target is Expo SDK 58 on Node 26 (separate upgrade).
+Last full local gate records: 2026-12-23 (IST). All commands below were
+executed on this repository; nothing is projected. The frontend record is
+from the merged Expo SDK 58 / Node 26 tree.
 
 ## Final backend gate, 2026-12-23 (real output, clean tree)
 
@@ -50,16 +50,22 @@ real-world generalization claim. Weights are not committed, so a fresh
 clone still falls back to the untrained base model until the release asset
 is extracted into `model/` or training is run.
 
-Frontend record (2026-09-18, checked-in Expo SDK 57 tree: expo 57.0.24,
-react-native 0.86.3, react 19.2.3, jest-expo 57.0.5):
+Frontend record (2026-12-23, Expo SDK 58 tree: expo 58.1.4, expo-router
+58.1.1, react-native 0.88.2, react 19.3.0, jest-expo 58.0.17, jest 30.5.2,
+@testing-library/react-native 14.1.1, typescript 6.0.3; Node 26.15.1 / npm
+11.10.1):
 
 | Gate | Result |
 |---|---|
+| `npm ci` | 1,077 packages added, 1,078 audited from the fresh lockfile; exit 0 |
+| `npx expo-doctor@latest` | 20/20 checks passed |
+| `npx expo install --check` | dependencies are up to date |
 | `npx tsc --noEmit` | 0 errors |
-| `npx jest` | 1 passed / 1 total |
-| `npx knip --no-progress` | no issues (config in frontend/knip.json) |
-| `npx expo-doctor` | 21/21 checks passed |
-| `npx expo export --platform web` | production build succeeds, all routes |
+| `npx jest --ci` | 1 suite passed, 1 test passed (2.159 s) |
+| `npx knip --no-progress` | clean (no issues; config in frontend/knip.json) |
+| `npx expo export --platform web --clear` | exported `dist`: 16 web bundles, 15 static routes |
+| `npm audit --omit=dev` | 0 vulnerabilities |
+| `npm audit` (full) | 4 high severity entries, all dev-only `parse5` 7.x via `jest-environment-jsdom` → `jsdom`/`@types/jsdom`; documented in ADR-0002 |
 
 CI (`.github/workflows/ci.yml`): Python matrix `["3.14"]` with the gates
 above plus the coverage floor, and the frontend job on Node 26
@@ -114,14 +120,19 @@ image that rendered at full intrinsic size.
   `SCAMSHIELD_API_KEY` protects every application endpoint except `/health/`;
   the current frontend does not send `X-API-Key`, so leave it unset until
   the app adds the header (AUDIT #20, fixed 2026-12-23).
-- **npm audit: 14 moderate** findings, all inside Expo's build tooling
-  (`@expo/config*` chain) at the current SDK release; no fix published
-  upstream, none are runtime app dependencies. `npm audit fix --force`
-  would desync the SDK tree, so it was not done.
-- **Dependabot alerts:** the 34 alerts recorded on 2026-09-18 were expected
-  to clear with the SDK 57 lockfile. The recreated repository was rescanned
-  on 2026-12-22 and currently shows open alerts; see the Security tab for
-  the live list.
+- **npm audit: production clean, 4 high dev-only parse5 entries.**
+  `npm audit --omit=dev` reports 0 vulnerabilities. Full `npm audit`
+  reports 4 high severity entries for `parse5` 7.x via
+  `jest-environment-jsdom` → `jsdom`/`@types/jsdom` (test-only). ADR-0002
+  records why it is not forced: the patched parse5 8.1.1 is outside jsdom's
+  `^7.3.0` range and a major override is untested outside the production
+  surface.
+- **Dependabot alerts:** the 34 alerts recorded on 2026-09-18 predated the
+  SDK 57 lockfile. The 2026-12-23 SDK 58 upgrade resolves a fresh lockfile
+  with scoped `plist`/`minimatch`/`glob` overrides (semver and
+  decode-uri-component clear in the fresh lock) and a clean production
+  audit; Dependabot re-scans after push, so see the Security tab for the
+  live list.
 
 ## License audit (2026-09-18, pre-2026-12 lock)
 

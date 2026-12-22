@@ -23,9 +23,10 @@ this document wins.
   (`node_modules/expo/bundledNativeModules.json`), applied via
   `npx expo install`. Do not hand-pin React Native ecosystem versions.
 - Every declared dependency must be imported somewhere, consumed by a
-  config file, or removed. Helpers that Expo Router itself now vendors
-  (React Navigation) are imported from `expo-router/build/react-navigation/*`
-  instead of adding standalone packages.
+  config file, or removed. Helpers that Expo Router itself vendors
+  (React Navigation, e.g. `PlatformPressable`) are imported from
+  `expo-router/react-navigation` instead of adding standalone packages;
+  the pre-SDK-58 deep-import paths were removed.
 - Never inline an endpoint URL in a screen. Backend addresses live in
   `constants/Api.ts`.
 

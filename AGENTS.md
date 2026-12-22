@@ -18,7 +18,7 @@ src/
                        load_feedback_data).
   dataset.csv          1,245 labelled records (text,label).
 tests/                 Offline pytest suite (see tests/conftest.py for fakes).
-frontend/              Expo frontend (Expo SDK 58 / Node 26 target; own
+frontend/              Expo frontend (Expo SDK 58 / Node 26; own
                        toolchain: tsc, jest via jest-expo, knip, expo-doctor;
                        check frontend/package.json for the checked-out SDK;
                        see docs/style-guides/typescript-react-native.md).
@@ -43,7 +43,7 @@ PRD.md / EVALUATION.md / README.md
 * CI (GitHub Actions) runs the same on Python 3.14 and enforces
   ≥90 % line coverage on `predict`, `backend`, `dataset_setup`, `db`,
   `config` via `coverage report --fail-under=90`. The frontend job runs
-  on Node 26 (Expo SDK 58 target: npm ci, tsc, jest, knip). Actions are
+  on Node 26 (Expo SDK 58: npm ci, tsc, jest, knip). Actions are
   enabled and run on pushes to `main` and pull requests; keep the local
   gates green before every push.
 
@@ -72,14 +72,17 @@ PRD.md / EVALUATION.md / README.md
    is part of the product contract.
 9. `model/`, `hf_models/`, `*.db`, `results/`, `logs/` are runtime
    artifacts; gitignored, never commit them.
-10. Frontend (`frontend/`) is Expo / React Native (SDK 58 on Node 26
-    target), not covered by the Python toolchain; don't "fix" it with
-    Python tooling. Frontend gates: `npx tsc --noEmit`, `npx jest`,
-    `npx knip --no-progress`,
-    `npx expo-doctor` (all from `frontend/`; versions come from Expo's
-    bundled dependency table via `npx expo install`, never hand-pinned).
-    The backend address lives in `frontend/constants/Api.ts`; no
-    endpoint URLs in screens.
+10. Frontend (`frontend/`) is Expo / React Native (SDK 58 on Node 26),
+    not covered by the Python toolchain; don't "fix" it with Python
+    tooling. Frontend gates: `npx tsc --noEmit`, `npx jest`,
+    `npx knip --no-progress`, `npx expo-doctor` (all from `frontend/`;
+    versions come from Expo's bundled dependency table via
+    `npx expo install`, never hand-pinned). Import vendored React
+    Navigation helpers from `expo-router/react-navigation` (e.g.
+    `PlatformPressable`), not removed deep-import paths; scoped transitive
+    overrides live in `frontend/package.json` per docs/adr/0002. The
+    backend address lives in `frontend/constants/Api.ts`; no endpoint
+    URLs in screens.
 
 ## Known sharp edges
 

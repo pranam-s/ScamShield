@@ -52,7 +52,8 @@ DistilBERT scam classifier (src/predict.py, trained by src/train.py)
 
 **Tech stack:** Python 3.14+, FastAPI, Transformers (DistilBERT),
 SpeechRecognition, pydub, SQLite · uv for dependency management.
-Target frontend stack: React Native / Expo SDK 58 on Node 26 (`frontend/`).
+Frontend stack: React Native 0.88.2 / React 19.3.0 / Expo SDK 58
+(expo 58.1.4) on Node 26 (`frontend/`).
 
 ## Screenshots
 
@@ -60,7 +61,8 @@ Captured from a real run of this repository: the backend was started with
 `uv run uvicorn backend:app --app-dir src` and exercised with real audio
 over HTTP, and the frontend below is the SDK 57 web export
 (`npx expo export --platform web`) served and driven in a browser. The
-screenshots predate the SDK 58 frontend target.
+screenshots were captured before the 2026-12-23 SDK 58 upgrade and are
+still from the SDK 57 tree.
 
 | Home | Record a call | Calls |
 |---|---|---|
@@ -165,7 +167,7 @@ Key endpoints:
 All application endpoints except `/health/` require `X-API-Key` when
 `SCAMSHIELD_API_KEY` is set.
 
-### Run the Expo frontend (Node 26; Expo SDK 58 target)
+### Run the Expo frontend (Node 26; Expo SDK 58)
 
 ```bash
 cd frontend
@@ -201,7 +203,7 @@ uv run vulture src --min-confidence 80   # dead code
 CI (`.github/workflows/ci.yml`) runs on GitHub-hosted runners for pushes to
 `main` and pull requests: on Python 3.14 it runs lint, format check,
 type-check, pytest and the ≥90 % core coverage floor; the frontend job runs
-on Node 26 (Expo SDK 58 target; npm ci, tsc, jest, knip). The local gate
+on Node 26 (Expo SDK 58; npm ci, tsc, jest, knip). The local gate
 commands and measured numbers are recorded in [docs/STATUS.md](docs/STATUS.md).
 
 See [docs/AUDIT.md](docs/AUDIT.md) for the codebase audit,
@@ -232,4 +234,5 @@ See [LICENSE](LICENSE).
 The workflow is in `.github/workflows/ci.yml` and runs on every push to
 `main` and on pull requests. On GitHub-hosted runners the Python gates run on
 3.14 (ruff check, ruff format --check, mypy, pytest, core coverage floor
-≥90 %) and the frontend job runs on Node 26 (npm ci, tsc, jest, knip).
+≥90 %) and the frontend job runs on Node 26 with Expo SDK 58 (npm ci,
+tsc, jest, knip).

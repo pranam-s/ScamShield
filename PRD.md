@@ -55,7 +55,7 @@ call**, in plain language, with an action they can take immediately.
    converted to training examples and merged into the dataset on retrain.
 4. **Education module**: scam warning signs and protection tips (API +
    mobile screens).
-5. **Mobile app** (Expo/React Native; Expo SDK 58 on Node 26 target).
+5. **Mobile app** (Expo/React Native; Expo SDK 58 on Node 26, React Native 0.88.2, React 19.3.0).
 6. **Dataset & training pipeline** (`src/dataset_setup.py`, `src/train.py`)
    on a 1,245-record English scam/normal dataset.
 

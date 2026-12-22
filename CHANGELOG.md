@@ -14,6 +14,23 @@ commit history; the prototype was built 2025-02 and hardened 2026-09.
   frontend does not send a key yet.
 - `accelerate>=1.16.0` dependency (required at runtime by transformers 5.x
   `Trainer`); deptry DEP002 documents the indirect runtime import.
+- **Expo frontend upgraded to SDK 58 on Node 26** (docs/adr/0002,
+  supersedes ADR-0001): expo 58.1.4, expo-router 58.1.1, React Native
+  0.88.2, React 19.3.0, jest-expo 58.0.17, Jest 30.5.2,
+  `@testing-library/react-native` 14.1.1, TypeScript 6.0.3, fresh
+  lockfile on Node 26.15.1 / npm 11.10.1. `components/HapticTab.tsx` now
+  imports `PlatformPressable` from the supported
+  `expo-router/react-navigation` subpath (replacing removed SDK 57 deep
+  imports); `app/(tabs)/_layout.tsx` casts the `tabBarIcon` callback's
+  `color` to `string` at the three Ionicons call sites for RN 0.88
+  `ColorValue` types.
+- Scoped `frontend/package.json` overrides for `plist` (`^5.0.1`) and
+  version-scoped `minimatch` (`^11.0.21` for `>=7.0.0 <=11.0.7`) and
+  `glob` (`^14.0.9` for `>=9.0.0 <=14.0.5`); fresh resolution clears the
+  `semver` and `decode-uri-component` targets. `npm audit --omit=dev`
+  reports 0 vulnerabilities; full `npm audit` leaves 4 high dev-only
+  `parse5` entries via `jest-environment-jsdom`/`jsdom`/`@types/jsdom`
+  (documented in ADR-0002).
 - Training writes `model/scam_detector/metrics.json` with accuracy,
   precision, recall, F1, macro-F1, eval example count and confusion counts
   (`tn`/`fp`/`fn`/`tp`); `compute_metrics` still returns only the five
@@ -46,13 +63,19 @@ commit history; the prototype was built 2025-02 and hardened 2026-09.
   retrain feedback frames drop the pandas index column.
 - `src/backend.py`, `src/predict.py`, `src/dataset_setup.py` updated for the
   fine-tuned tokenizer source and dynamic padding.
-- CI frontend job targets Node 26 and Expo SDK 58 (job renamed, setup-node
-  v7); Python job runs 3.14 only.
+- CI frontend job runs on Node 26 with the Expo SDK 58 job name (job
+  renamed, setup-node v7); Python job runs 3.14 only.
 - README/PRD/design/AGENTS/EVALUATION/STATUS/AUDIT/BUILD_LOG updated for
-  3.14, API-key auth, model metrics, the SDK 58/Node 26 target, and the
-  verified local gates (97 tests, 100% core coverage, 98% total, train.py
-  91%); EVALUATION/README/STATUS/BUILD_LOG also record the real training
-  run, metrics and eval caveats.
+  3.14, API-key auth, model metrics, the merged SDK 58/Node 26 frontend,
+  and the verified local gates (97 tests, 100% core coverage, 98% total,
+  train.py 91%); EVALUATION/README/STATUS/BUILD_LOG also record the real
+  training run, metrics and eval caveats.
+- Frontend gate record (2026-12-23, Node 26.15.1 / npm 11.10.1):
+  `npm ci`, `expo-doctor` 20/20, `expo install --check` up to date, `tsc`
+  clean, Jest 1/1, Knip clean, `expo export --platform web` 16 bundles /
+  15 routes; README/STATUS/AGENTS/design/PRD/style guide/BUILD_LOG
+  updated from SDK 57/target wording to the merged state (screenshots
+  remain documented SDK 57 captures).
 
 ### Removed
 

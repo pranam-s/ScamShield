@@ -105,7 +105,7 @@ required, found by typecheck and by reading installed package code:
 - **Incremental 52→53→…→57:** rejected in ADR-0001 for a CNG app with no
   native directories.
 
-## Phase 5: backend modernization (2026-12-23)
+## Phase 5: backend modernization and frontend upgrade (2026-12-23)
 
 - **Python 3.14 target.** `.python-version`, `requires-python >=3.14`,
   classifiers, ruff/mypy targets and the CI matrix now target Python 3.14
@@ -135,7 +135,7 @@ required, found by typecheck and by reading installed package code:
   prototype open. The frontend does not send a key yet; `tests/test_auth.py`
   covers it.
 - **CI and docs.** CI Python matrix is `["3.14"]`; the frontend job runs on
-  Node 26 with the Expo SDK 58 target label (`actions/setup-node@v7`).
+  Node 26 with the Expo SDK 58 job name (`actions/setup-node@v7`).
   README/PRD/design/AGENTS/STATUS/AUDIT/EVALUATION/CHANGELOG were updated
   from the verified local run: 97 tests passed, 100% core coverage (362/362
   statements), 98% total (448/457), ruff/mypy/deptry/vulture clean.
@@ -170,3 +170,34 @@ required, found by typecheck and by reading installed package code:
   for a GitHub release asset. The 125-record unstratified eval split from a
   synthetic-style dataset with one seed has wide uncertainty; these are
   smoke-test numbers, not proof of real-world generalization.
+
+### Expo frontend: SDK 57 → 58 on Node 26 (docs/adr/0002)
+
+- **Upgraded in one pass.** `expo` 58.1.4, `expo-router` 58.1.1,
+  React Native 0.88.2, React 19.3.0, `jest-expo` 58.0.17, Jest 30.5.2,
+  `@testing-library/react-native` 14.1.1, TypeScript 6.0.3; fresh lockfile
+  installed with `npm ci` on Node 26.15.1 / npm 11.10.1. Node 26 is the
+  project LTS toolchain; `expo` 58.1.4 accepts Node ^26.
+- **Code migrations (no UX change).** `components/HapticTab.tsx` imports
+  `PlatformPressable` from the supported `expo-router/react-navigation`
+  subpath and types props with
+  `React.ComponentProps<typeof PlatformPressable>`, replacing the removed
+  SDK 57 `expo-router/build/react-navigation/{bottom-tabs,elements}` deep
+  imports. `app/(tabs)/_layout.tsx` casts the `tabBarIcon` callback's
+  `color` to `string` at the three Ionicons call sites because RN 0.88
+  types it as `ColorValue` (including `number | null`).
+- **Transitive advisories.** Scoped overrides in `frontend/package.json`
+  pin `plist` `^5.0.1` and vulnerable ranges of `minimatch` (`^11.0.21`)
+  and `glob` (`^14.0.9`); the fresh lock resolves plist 5.2.2,
+  minimatch 11.0.21, glob 14.0.9 and clears semver/decode-uri-component.
+  `npm audit --omit=dev` is 0; full `npm audit` leaves 4 high dev-only
+  `parse5` entries via `jest-environment-jsdom`/`jsdom`/`@types/jsdom`.
+  Alternatives and the parse5 override rejection are in ADR-0002.
+- **Verification (2026-12-23).** `npm ci` (1,077 packages; 4 dev-only
+  audit warnings), `npx expo-doctor@latest` 20/20, `npx expo install
+  --check` up to date, `npx tsc --noEmit` 0 errors, `npx jest --ci` 1/1,
+  `npx knip --no-progress` clean, `npx expo export --platform web --clear`
+  16 web bundles / 15 static routes. Native iOS/Android smoke (Liquid
+  Glass tab bar, haptics, microphone permissions, chunked recording) and
+  an iOS prebuild/EAS build with the plist override remain unverified on
+  Windows.

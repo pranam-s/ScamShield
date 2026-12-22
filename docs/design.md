@@ -108,20 +108,17 @@ concern, documented not solved.
 
 ## 6. Frontend architecture
 
-> Target stack: Expo SDK 58 on Node 26 (frontend upgrade tracked separately
-> from the backend modernization). The checked-in `frontend/` tree currently
-> uses SDK 57; the details below describe that tree.
-
-- Expo SDK 57, React Native 0.86, React 19.2, Expo Router with a
-  `(tabs)` layout; New Architecture is the only mode.
+- Expo SDK 58 (expo 58.1.4, expo-router 58.1.1) on Node 26, React Native
+  0.88.2, React 19.3.0, Expo Router with a `(tabs)` layout; New
+  Architecture is the only mode.
 - Recording uses expo-audio's `useAudioRecorder` hook: prepare → record →
   stop → read the file through expo-file-system's `File.arrayBuffer()` →
   base64 (Hermes `btoa` over 32 KB slices) → POST. One recorder instance
   is reused across chunks.
-- Tab-bar helpers import from expo-router's vendored React Navigation
-  (`expo-router/build/react-navigation/*`) because SDK 57 no longer lists
-  the standalone packages as peers; the standalone `@react-navigation/*`
-  dependencies are gone.
+- Tab-bar helpers import from expo-router's supported vendored React
+  Navigation subpath `expo-router/react-navigation` (e.g.
+  `PlatformPressable`); the old deep-import paths were removed in SDK 58,
+  and the standalone `@react-navigation/*` dependencies are gone.
 - Accessibility: interactive elements carry `accessibilityRole`,
   `accessibilityLabel`, and (where meaningful) `accessibilityState`; call
   status is conveyed by text and colour; decorative emoji are not used as
@@ -132,6 +129,7 @@ concern, documented not solved.
 | Decision | Record |
 |---|---|
 | Expo SDK 52→57 single-jump upgrade; expo-av→expo-audio; dead deps removed; ngrok URL moved to constants | docs/adr/0001 |
+| Expo SDK 57→58 upgrade on Node 26; HapticTab import and RN 0.88 tab color typing fixes; scoped transitive overrides; production audit 0 | docs/adr/0002 |
 | Optional shared API key (`SCAMSHIELD_API_KEY` / `X-API-Key`; `/health/` exempt; frontend does not send it yet) | docs/AUDIT.md #20 |
 | Caller numbers stored only as keyed hashes; missing key = hard 503 | docs/AUDIT.md #21 |
 | 30-day retention purge; no-end_time rows kept | docs/AUDIT.md #21 |
