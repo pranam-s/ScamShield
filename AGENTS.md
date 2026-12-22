@@ -40,9 +40,9 @@ PRD.md / EVALUATION.md / README.md
   ```
 * CI (GitHub Actions) runs the same on Python 3.12/3.13 and enforces
   ≥90 % line coverage on `predict`, `backend`, `dataset_setup`, `db`,
-  `config` via `coverage report --fail-under=90`. Actions are currently
-  disabled on this repository (no paid Actions); the
-  gates must therefore pass on local execution before every push.
+  `config` via `coverage report --fail-under=90`. Actions are enabled
+  on the repository and run on pushes to `main` and pull requests; keep
+  the local gates green before every push.
 
 ## House rules
 

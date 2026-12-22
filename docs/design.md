@@ -67,7 +67,7 @@ hardcoded ngrok tunnel was AUDIT #19 and died with the hackathon).
 |---|---|---|
 | `src/backend.py` | Routes: `/detect-scam/`, `/save-call/`, `/abandoned-calls/`, `/education/`, `/health/`, `/model-info/`; lifespan model+DB load; in-memory `active_calls` registry | Import-time model loads |
 | `src/predict.py` | Audio→WAV, STT, scoring; lazy tokenizer singleton; status/colour mapping shared by backend and UIs | Route handling |
-| `src/train.py` | Fine-tuning + `--retrain` feedback loop; writes accuracy/metadata to SQLite | Any API concern |
+| `src/train.py` | Fine-tuning + feedback retraining (`train_model(retrain=True)`); writes accuracy/metadata to SQLite | Any API concern |
 | `src/dataset_setup.py` | CSV → HF Dataset → tokenization | Training logic |
 | `src/config.py` | All shared constants and paths, anchored to `PROJECT_ROOT` | Scattered literals elsewhere |
 | `src/db.py` | SQLite schema, caller-number HMAC, retention purge, feedback loading | Business thresholds |

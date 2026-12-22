@@ -92,7 +92,7 @@ call**, in plain language, with an action they can take immediately.
   EVALUATION.md §3).
 * **Quality gates:** ruff + mypy clean, pytest offline-safe, ≥90 % line
   coverage on core modules, enforced by a coverage gate
-  (`coverage report --fail-under=90`) run locally and in CI when enabled.
+  (`coverage report --fail-under=90`) run locally and in CI.
 
 ## 7. Success criteria
 

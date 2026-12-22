@@ -28,7 +28,7 @@ non-tech-savvy users. See [PRD.md](PRD.md) for the full problem statement.
   plaintext (keyed-hash at rest) and saved call records are purged after a
   30-day retention window.
 * Feedback loop: user corrections ("correct" / "incorrect") are stored and
-  folded back into retraining (`src/train.py --retrain` path).
+  folded back into retraining via `train_model(retrain=True)`.
 * Education module: the warning signs of scam calls, in the Gradio UI and
   the mobile app.
 
@@ -99,7 +99,7 @@ uv run python src/train.py            # trains on src/dataset.csv (1,245 labelle
 
 Training records accuracy and metadata in SQLite (`model_metadata` table)
 and saves the model to `model/scam_detector/`. To fold in user feedback
-later: `uv run python -c "from train import train_model; train_model(retrain=True)"`.
+later: `PYTHONPATH=src uv run python -c "from train import train_model; train_model(retrain=True)"`.
 
 ### Run the backend API
 

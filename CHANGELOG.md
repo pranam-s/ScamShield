@@ -47,7 +47,7 @@ commit history; the prototype was built 2025-02 and hardened 2026-09.
   from the education screen.
 - Call screen's action image rendered unstyled at full intrinsic size;
   style applied and verified in a browser run.
-- Frontend dead code: 7 unused template components deleted; 9 unused
+- Frontend dead code: 7 unused template components deleted; 8 unused
   dependencies removed (@react-navigation/*, axios, expo-linear-gradient,
   expo-status-bar, expo-symbols, expo-web-browser, expo-system-ui);
   Knip configured (`frontend/knip.json`) and clean. Backend: deptry +

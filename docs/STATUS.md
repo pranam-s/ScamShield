@@ -78,8 +78,10 @@ image that rendered at full intrinsic size.
   (`@expo/config*` chain) at the current SDK release; no fix published
   upstream, none are runtime app dependencies. `npm audit fix --force`
   would desync the SDK tree, so it was not done.
-- **Dependabot (34 alerts)** clears with the SDK 57 lockfile; the re-scan
-  happens on GitHub after the push.
+- **Dependabot alerts:** the 34 alerts recorded on 2026-09-18 were expected
+  to clear with the SDK 57 lockfile. The recreated repository was rescanned
+  on 2026-12-22 and currently shows open alerts; see the Security tab for
+  the live list.
 
 ## License audit (2026-09-18)
 
