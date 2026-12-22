@@ -34,14 +34,22 @@ def _safe_div(numerator: float, denominator: float) -> float:
     return float(numerator / denominator) if denominator else 0.0
 
 
-def _classification_stats(predictions: np.ndarray, labels: np.ndarray) -> dict[str, float]:
-    """Return accuracy, precision, recall, F1 (positive class) and macro F1."""
+def _confusion_counts(predictions: np.ndarray, labels: np.ndarray) -> dict[str, int]:
+    """Return tn/fp/fn/tp counts for the positive class (label 1)."""
     preds = np.asarray(predictions)
     refs = np.asarray(labels)
-    tp = int(np.sum((preds == 1) & (refs == 1)))
-    fp = int(np.sum((preds == 1) & (refs == 0)))
-    fn = int(np.sum((preds == 0) & (refs == 1)))
-    tn = int(np.sum((preds == 0) & (refs == 0)))
+    return {
+        "tn": int(np.sum((preds == 0) & (refs == 0))),
+        "fp": int(np.sum((preds == 1) & (refs == 0))),
+        "fn": int(np.sum((preds == 0) & (refs == 1))),
+        "tp": int(np.sum((preds == 1) & (refs == 1))),
+    }
+
+
+def _classification_stats(predictions: np.ndarray, labels: np.ndarray) -> dict[str, float]:
+    """Return accuracy, precision, recall, F1 (positive class) and macro F1."""
+    counts = _confusion_counts(predictions, labels)
+    tp, fp, fn, tn = counts["tp"], counts["fp"], counts["fn"], counts["tn"]
     precision = _safe_div(tp, tp + fp)
     recall = _safe_div(tp, tp + fn)
     f1 = _safe_div(2 * precision * recall, precision + recall)
@@ -49,7 +57,7 @@ def _classification_stats(predictions: np.ndarray, labels: np.ndarray) -> dict[s
     recall_neg = _safe_div(tn, tn + fp)
     f1_neg = _safe_div(2 * precision_neg * recall_neg, precision_neg + recall_neg)
     macro_f1 = (f1 + f1_neg) / 2
-    accuracy = _safe_div(tp + tn, len(refs))
+    accuracy = _safe_div(tp + tn, len(labels))
     return {
         "accuracy": accuracy,
         "precision": precision,
@@ -168,14 +176,17 @@ def train_model(
     tokenizer.save_pretrained(str(model_dir))
 
     prediction_output = trainer.predict(tokenized_eval_dataset)
+    labels = np.asarray(prediction_output.label_ids)
     predictions = np.argmax(prediction_output.predictions, axis=-1)
-    stats = _classification_stats(predictions, np.asarray(prediction_output.label_ids))
+    stats = _classification_stats(predictions, labels)
+    confusion = _confusion_counts(predictions, labels)
     metrics_payload: dict[str, Any] = {
         "model_name": config.MODEL_NAME,
         "dataset_version": config.DATASET_VERSION,
         "training_epochs": training_args.num_train_epochs,
         "eval_examples": len(eval_dataset),
         **stats,
+        **confusion,
     }
     (model_dir / "metrics.json").write_text(
         json.dumps(metrics_payload, indent=2) + "\n", encoding="utf-8"

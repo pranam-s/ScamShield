@@ -28,18 +28,24 @@ def test_compute_metrics_perfect_predictions() -> None:
     assert result["recall"] == 0.5
     assert result["f1"] == 2 / 3
     assert 0.0 <= result["macro_f1"] <= 1.0
+    assert set(result) == {"accuracy", "precision", "recall", "f1", "macro_f1"}
 
 
 def test_classification_stats_confusion_matrix() -> None:
-    stats = train._classification_stats(
-        np.array([1, 1, 0, 0]),
-        np.array([1, 0, 1, 0]),
-    )
+    predictions = np.array([1, 1, 0, 0])
+    labels = np.array([1, 0, 1, 0])
+    stats = train._classification_stats(predictions, labels)
     assert stats["accuracy"] == 0.5
     assert stats["precision"] == 0.5
     assert stats["recall"] == 0.5
     assert stats["f1"] == 0.5
     assert stats["macro_f1"] == 0.5
+    assert train._confusion_counts(predictions, labels) == {
+        "tn": 1,
+        "fp": 1,
+        "fn": 1,
+        "tp": 1,
+    }
 
 
 def test_classification_stats_zero_division() -> None:
@@ -129,6 +135,10 @@ def test_train_model_writes_metrics_and_metadata(
     assert metrics["recall"] == 1.0
     assert metrics["f1"] == 1.0
     assert metrics["macro_f1"] == 1.0
+    assert metrics["tn"] == 1
+    assert metrics["fp"] == 0
+    assert metrics["fn"] == 0
+    assert metrics["tp"] == 1
     assert (model_dir / "model.bin").is_file()
     assert (model_dir / "tokenizer.json").is_file()
 
