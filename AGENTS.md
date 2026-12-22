@@ -60,7 +60,8 @@ PRD.md / EVALUATION.md / README.md
    re-duplicate (this codebase did; we cleaned it up).
 4. **No fabricated numbers.** Metrics in docs must come from actual runs;
    `EVALUATION.md` records the real test/coverage numbers and the honest
-   "no trained model committed" status.
+   trained-model status (weights trained and released as an asset, never
+   committed to git).
 5. **Conventional commits** (`fix:`, `feat:`, `test:`, `ci:`, `docs:`,
    `chore:`), one logical change per commit, repo always committable.
 6. **Error handling:** user-input problems → 4xx; upstream/dependency
