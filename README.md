@@ -23,9 +23,9 @@ non-tech-savvy users. See [PRD.md](PRD.md) for the full problem statement.
   pressure tactics, remote-access demands, suspicious offers).
 * Colour-coded verdicts: Green (Safe) / Yellow (Suspicious) / Red (Scam),
   each with a suggested action such as hanging up.
-* Privacy: audio chunks are processed per call and transcription data is
-  only stored with user consent; caller numbers are never stored in
-  plaintext (keyed-hash at rest) and saved call records are purged after a
+* Privacy: audio chunks are processed per call, and transcription data is
+  only stored with user consent. Caller numbers are never stored in
+  plaintext (keyed-hash at rest), and saved call records are purged after a
   30-day retention window.
 * Feedback loop: user corrections ("correct" / "incorrect") are stored and
   folded back into retraining via `train_model(retrain=True)`.
@@ -50,10 +50,10 @@ DistilBERT scam classifier (src/predict.py, trained by src/train.py)
 {scam_probability, status, transcription}
 ```
 
-**Tech stack:** Python 3.14+, FastAPI, Transformers (DistilBERT),
-SpeechRecognition, pydub, SQLite · uv for dependency management.
-Frontend stack: React Native 0.88.2 / React 19.3.0 / Expo SDK 58
-(expo 58.1.4) on Node 26 (`frontend/`).
+The backend runs on Python 3.14+ with FastAPI, Transformers (DistilBERT),
+SpeechRecognition, pydub and SQLite, managed with uv. The frontend
+(`frontend/`) uses React Native 0.88.2, React 19.3.0 and Expo SDK 58
+(expo 58.1.4) on Node 26.
 
 ## Screenshots
 
@@ -70,20 +70,20 @@ still from the SDK 57 tree.
 | **Education** | **Tab: landing** | **Tab: settings** |
 | ![Education module about scam tactics](docs/screenshots/04-studyscam.png) | ![Landing tab](docs/screenshots/05-landing.png) | ![Settings tab with model toggles](docs/screenshots/07-setting.png) |
 
-In the web export the status bar shows the route name; on a device the
+In the web export the status bar shows the route name. On a device, the
 navigation chrome comes from Expo Router's native tabs.
 
 ## Getting started
 
 ### Prerequisites
 
-* [uv](https://docs.astral.sh/uv/) (Python 3.14 + dependency manager; see
-  `.python-version`)
-* **Node 26** and npm for the Expo frontend (`frontend/`)
-* **ffmpeg** on your system PATH (pydub needs it to decode MP3/3GP/M4A/OGG
-  audio; WAV works without it)
-* An internet connection that can reach Google Speech Recognition
-  (transcription is cloud-based)
+* [uv](https://docs.astral.sh/uv/) for Python 3.14 and dependency management
+  (see `.python-version`)
+* Node 26 and npm for the Expo frontend (`frontend/`)
+* ffmpeg on your system PATH. pydub needs it to decode MP3/3GP/M4A/OGG
+  audio. WAV works without it.
+* An internet connection that can reach Google Speech Recognition, since
+  transcription is cloud-based
 
 ### Install
 
@@ -94,27 +94,27 @@ uv run pytest        # optional: run the test suite (offline, no model needed)
 
 ### Model weights (required before first run)
 
-No trained weights are committed to the repository. Without them the
-backend falls back to the *untrained* base model and logs a loud warning;
-its scores are not meaningful and must not be demoed. Get real weights in
-one of two ways:
+No trained weights are committed to the repository. Without them, the
+backend falls back to the *untrained* base model and logs a loud warning.
+Its scores are not meaningful and must not be demoed. You can get real
+weights in one of two ways:
 
 ```bash
 uv run python src/train.py            # trains on src/dataset.csv (1,245 labelled records)
 ```
 
-Training saves the model and tokenizer to `model/scam_detector/`, writes
-`metrics.json` there (accuracy, precision, recall, F1, macro-F1, confusion
-counts `tn`/`fp`/`fn`/`tp` and eval example count), and records accuracy
-and metadata in SQLite (`model_metadata`, served by `/model-info/`).
-Alternatively, download the `scamshield-distilbert-scam-detector-v1.0.zip`
-release asset from the GitHub release and extract it into `model/` (the
-archive's top-level `scam_detector/` folder creates `model/scam_detector/`
-and includes `metrics.json`).
-To fold in user feedback later: `PYTHONPATH=src uv run python -c "from train import train_model; train_model(retrain=True)"`.
+Training saves the model and tokenizer to `model/scam_detector/` and writes
+`metrics.json` there with accuracy, precision, recall, F1, macro-F1,
+confusion counts (`tn`/`fp`/`fn`/`tp`) and the eval example count. It also
+records accuracy and metadata in SQLite (`model_metadata`, served by
+`/model-info/`). Another option is to download the
+`scamshield-distilbert-scam-detector-v1.0.zip` release asset from the GitHub
+release and extract it into `model/`. The archive's top-level
+`scam_detector/` folder creates `model/scam_detector/` and includes
+`metrics.json`. To fold in user feedback later, run `PYTHONPATH=src uv run python -c "from train import train_model; train_model(retrain=True)"`.
 
 Measured on the real 2026-12-23 CPU run (3 epochs, 1,120 training records,
-125 held-out eval records; wall-clock 402.5 s including download/load):
+125 held-out eval records, wall-clock 402.5 s including download/load):
 
 | Metric | Value |
 |---|---|
@@ -145,12 +145,12 @@ uv run python src/backend.py          # http://0.0.0.0:8000
 
 When `SCAMSHIELD_API_KEY` is set, clients must send
 `-H "X-API-Key: $SCAMSHIELD_API_KEY"` on `/detect-scam/`, `/save-call/`,
-`/abandoned-calls/`, `/education/` and `/model-info/`; `/health/` stays
+`/abandoned-calls/`, `/education/` and `/model-info/`. `/health/` stays
 open. Keys are compared in constant time. Leave the variable unset while
 using the current frontend, which does not yet send the header.
 
-Saved call records are purged automatically when they are older than
-`CALL_RECORD_RETENTION_DAYS` (30 days, `src/config.py`); the purge runs at
+Saved call records are purged automatically once they are older than
+`CALL_RECORD_RETENTION_DAYS` (30 days, `src/config.py`). The purge runs at
 every backend startup.
 
 Key endpoints:
@@ -175,8 +175,8 @@ npm ci
 npx expo start            # press a for Android, i for iOS, w for web
 ```
 
-The backend address the app records against lives in
-`frontend/constants/Api.ts` (default `http://localhost:8000`); change it
+The app records against the backend address in
+`frontend/constants/Api.ts` (default `http://localhost:8000`). Change it
 there when the backend runs on another machine on your LAN.
 
 Frontend quality gates:
@@ -201,10 +201,10 @@ uv run vulture src --min-confidence 80   # dead code
 ```
 
 CI (`.github/workflows/ci.yml`) runs on GitHub-hosted runners for pushes to
-`main` and pull requests: on Python 3.14 it runs lint, format check,
-type-check, pytest and the ≥90 % core coverage floor; the frontend job runs
-on Node 26 (Expo SDK 58; npm ci, tsc, jest, knip). The local gate
-commands and measured numbers are recorded in [docs/STATUS.md](docs/STATUS.md).
+`main` and pull requests. On Python 3.14 it runs lint, format check,
+type-check, pytest and the ≥90 % core coverage floor. The frontend job runs
+on Node 26 with Expo SDK 58 (npm ci, tsc, jest, knip). Local gate commands
+and measured numbers are recorded in [docs/STATUS.md](docs/STATUS.md).
 
 See [docs/AUDIT.md](docs/AUDIT.md) for the codebase audit,
 [docs/design.md](docs/design.md) for the HLD/LLD,
@@ -217,9 +217,9 @@ coding conventions.
 
 ## Roadmap
 
-* Publish the trained weights as a GitHub release asset (the weights stay
-  out of git; the model trained on 2026-12-23 and its metrics are recorded
-  in [EVALUATION.md](EVALUATION.md)).
+* Publish the trained weights as a GitHub release asset. The weights stay
+  out of git, and the model trained on 2026-12-23 and its metrics are
+  recorded in [EVALUATION.md](EVALUATION.md).
 * On-device inference so audio never leaves the phone.
 * A user toggle for contributing feedback data to retraining.
 * Multilingual training data (the STT language is already configurable).
@@ -232,7 +232,7 @@ See [LICENSE](LICENSE).
 ## CI
 
 The workflow is in `.github/workflows/ci.yml` and runs on every push to
-`main` and on pull requests. On GitHub-hosted runners the Python gates run on
-3.14 (ruff check, ruff format --check, mypy, pytest, core coverage floor
-≥90 %) and the frontend job runs on Node 26 with Expo SDK 58 (npm ci,
-tsc, jest, knip).
+`main` and on pull requests. On GitHub-hosted runners the Python gates run
+on 3.14 (ruff check, ruff format --check, mypy, pytest, core coverage floor
+≥90 %) and the frontend job runs on Node 26 with Expo SDK 58 (npm ci, tsc,
+jest, knip).

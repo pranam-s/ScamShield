@@ -5,20 +5,21 @@ but every change is held to the same bar as the code already here.
 
 ## Ground rules
 
-- **Tests stay offline.** The suite must never download model weights or
-  call external services; ML boundaries are stubbed (see
+- Tests stay offline. The suite must never download model weights or call
+  external services, so ML boundaries are stubbed (see
   `tests/conftest.py`).
-- **No import-time side effects.** Models and the database load in the
-  FastAPI lifespan, not at module import.
-- **No hacks.** No placeholders, no stubs treated as done, no suppressed
-  warnings or skipped tests. If a rule fires, fix the cause or argue, in
-  the open, why the rule is wrong.
-- **Timestamps** cross the sqlite3 boundary as strings via
-  `db.to_sqlite_timestamp` (sqlite3's default adapters are deprecated).
-- **Caller numbers are never stored in plaintext** (keyed HMAC; missing
-  key is a hard 503, never a fallback).
-- Frontend changes follow docs/style-guides/typescript-react-native.md;
-  accessibility regressions are release blockers.
+- Modules should have no import-time side effects. Models and the database
+  load in the FastAPI lifespan, not when a module is imported.
+- No hacks. Placeholders and stubs do not count as finished work, and we do
+  not suppress warnings or skip tests. If a rule fires, fix the cause or
+  argue openly why the rule is wrong.
+- Timestamps cross the sqlite3 boundary as strings through
+  `db.to_sqlite_timestamp`. The default sqlite3 adapters are deprecated.
+- Caller numbers are never stored in plaintext. They go through a keyed
+  HMAC, and a missing key is a hard 503 rather than a fallback.
+- Frontend work follows
+  `docs/style-guides/typescript-react-native.md`. Accessibility regressions
+  block a release.
 
 ## Setup
 
@@ -49,9 +50,9 @@ npx expo-doctor
 
 ## Commit style
 
-Conventional commits (`feat:`, `fix:`, `test:`, `docs:`, `chore(deps):`,
-`ci:`), one logical change per commit.
+Use conventional commits (`feat:`, `fix:`, `test:`, `docs:`, `chore(deps):`,
+`ci:`), with one logical change per commit.
 
 ## Security issues
 
-Do not open a public issue; use GitHub's private security advisory.
+Do not open a public issue. Use GitHub's private security advisory instead.
