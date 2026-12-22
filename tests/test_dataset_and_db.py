@@ -70,7 +70,11 @@ def test_default_path_points_at_repo_dataset() -> None:
 
 
 class BatchFakeTokenizer:
-    def __call__(self, texts: list[str], **_: Any) -> dict[str, list[list[int]]]:
+    def __init__(self) -> None:
+        self.kwargs: list[dict[str, Any]] = []
+
+    def __call__(self, texts: list[str], **kwargs: Any) -> dict[str, list[list[int]]]:
+        self.kwargs.append(kwargs)
         return {
             "input_ids": [[101, 102] for _ in texts],
             "attention_mask": [[1, 1] for _ in texts],
@@ -79,10 +83,13 @@ class BatchFakeTokenizer:
 
 def test_tokenize_dataset_removes_text_column() -> None:
     dataset = Dataset.from_dict({"text": ["a", "b"], "label": [0, 1]})
-    tokenized = tokenize_dataset(dataset, tokenizer=BatchFakeTokenizer())
+    tokenizer = BatchFakeTokenizer()
+    tokenized = tokenize_dataset(dataset, tokenizer=tokenizer)
     assert "text" not in tokenized.column_names
     assert "input_ids" in tokenized.column_names
     assert tokenized[0]["input_ids"] == [101, 102]
+    # Dynamic padding: truncate at 512 but leave padding to DataCollatorWithPadding.
+    assert tokenizer.kwargs == [{"truncation": True, "max_length": 512}]
 
 
 # --- caller-number hashing (AUDIT #21) ---------------------------------------

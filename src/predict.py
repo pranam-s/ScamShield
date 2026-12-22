@@ -39,10 +39,9 @@ def get_tokenizer() -> Any:
     if _tokenizer is None:
         from transformers import DistilBertTokenizer
 
-        _tokenizer = DistilBertTokenizer.from_pretrained(
-            config.MODEL_NAME, cache_dir=str(config.CACHE_DIR)
-        )
-        logger.info("Loaded tokenizer %s", config.MODEL_NAME)
+        source = str(config.MODEL_DIR) if config.MODEL_DIR.exists() else config.MODEL_NAME
+        _tokenizer = DistilBertTokenizer.from_pretrained(source, cache_dir=str(config.CACHE_DIR))
+        logger.info("Loaded tokenizer %s", source)
     return _tokenizer
 
 

@@ -6,7 +6,7 @@ EVALUATION.md and STATUS.md.
 
 ## 1. System shape (HLD)
 
-ScamShield detects scam phone calls in near real time. Three deployable
+ScamShield detects scam phone calls in near real time. Two deployable
 pieces share one backend:
 
 - **FastAPI backend** (`src/backend.py`): receives base64 audio chunks,
@@ -15,13 +15,10 @@ pieces share one backend:
 - **Expo/React Native app** (`frontend/`): the user-facing surface:
   records call chunks, shows colour-coded verdicts, call history, and an
   education module.
-- **Gradio demo UI** (`src/gradio_interface.py`): a browser demo of the
-  same detection pipeline for quick manual testing.
 
 ```mermaid
 flowchart TB
     A["Expo app (frontend/)"] -->|"10 s base64 chunks"| B["FastAPI backend (src/backend.py)"]
-    G["Gradio demo (src/gradio_interface.py)"] --> B
     B --> C["pydub → WAV"]
     C --> D["SpeechRecognition → transcript"]
     D --> E["DistilBERT classifier (src/predict.py)"]
@@ -66,12 +63,11 @@ hardcoded ngrok tunnel was AUDIT #19 and died with the hackathon).
 | Module | Responsibility | Must not contain |
 |---|---|---|
 | `src/backend.py` | Routes: `/detect-scam/`, `/save-call/`, `/abandoned-calls/`, `/education/`, `/health/`, `/model-info/`; lifespan model+DB load; in-memory `active_calls` registry | Import-time model loads |
-| `src/predict.py` | Audio→WAV, STT, scoring; lazy tokenizer singleton; status/colour mapping shared by backend and UIs | Route handling |
-| `src/train.py` | Fine-tuning + feedback retraining (`train_model(retrain=True)`); writes accuracy/metadata to SQLite | Any API concern |
+| `src/predict.py` | Audio→WAV, STT, scoring; lazy tokenizer singleton; status/colour mapping shared by backend and app | Route handling |
+| `src/train.py` | Fine-tuning + feedback retraining (`train_model(retrain=True)`); writes `metrics.json` (accuracy, precision, recall, F1, macro-F1) and metadata to SQLite | Any API concern |
 | `src/dataset_setup.py` | CSV → HF Dataset → tokenization | Training logic |
 | `src/config.py` | All shared constants and paths, anchored to `PROJECT_ROOT` | Scattered literals elsewhere |
 | `src/db.py` | SQLite schema, caller-number HMAC, retention purge, feedback loading | Business thresholds |
-| `src/gradio_interface.py` | Browser demo; lazy model load on first detection | Storage logic |
 | `frontend/app/` | Expo Router screens (tabs: landing/history/setting; call dialer; recording; education) | Business logic beyond display |
 | `frontend/constants/Api.ts` | Backend URL + chunk interval (single source) | Hardcoded endpoints in screens |
 
@@ -87,7 +83,9 @@ SQLite (`call_records`, `model_metadata`):
   `final_status`, `model_version_used`.
 - **model_metadata**: one row per training run: model name, training
   date (server default), dataset version, accuracy, epochs, label count.
-  Served verbatim by `/model-info/`.
+  Served verbatim by `/model-info/`. Training also writes
+  `model/scam_detector/metrics.json` with accuracy, precision, recall, F1,
+  macro-F1 and eval example count.
 
 Retention: `purge_expired_calls` deletes rows whose `end_time` is older
 than `config.CALL_RECORD_RETENTION_DAYS` (30); rows without `end_time`
@@ -95,15 +93,24 @@ are conservatively kept.
 
 ## 5. Auth and threat posture
 
-There is no user accounts system (prototype scope). The security-relevant
-surfaces are: base64 payload validation (400 on bad input, size-checked),
-caller-number hashing (key from `SCAMSHIELD_CALLER_KEY` env; missing key
-is a 503, never a silent fallback), no exception text in responses
-(generic 4xx/5xx messages, details to the server log), and the retention
-purge. The frontend targets the backend over plain HTTP on the LAN;
-TLS termination is a deployment concern, documented not solved.
+There is no user accounts system (prototype scope). Optional shared-key
+auth (AUDIT #20): when `SCAMSHIELD_API_KEY` is set, every application
+endpoint except `/health/` requires `X-API-Key` (constant-time compare,
+401 on missing/wrong); unset or blank keeps the prototype open. The mobile
+frontend does not send `X-API-Key` yet, so leave the variable unset when
+using the app. The security-relevant surfaces are: base64 payload
+validation (400 on bad input, size-checked), caller-number hashing (key
+from `SCAMSHIELD_CALLER_KEY` env; missing key is a 503, never a silent
+fallback), no exception text in responses (generic 4xx/5xx messages,
+details to the server log), and the retention purge. The frontend targets
+the backend over plain HTTP on the LAN; TLS termination is a deployment
+concern, documented not solved.
 
-## 6. Frontend architecture (SDK 57)
+## 6. Frontend architecture
+
+> Target stack: Expo SDK 58 on Node 26 (frontend upgrade tracked separately
+> from the backend modernization). The checked-in `frontend/` tree currently
+> uses SDK 57; the details below describe that tree.
 
 - Expo SDK 57, React Native 0.86, React 19.2, Expo Router with a
   `(tabs)` layout; New Architecture is the only mode.
@@ -125,10 +132,11 @@ TLS termination is a deployment concern, documented not solved.
 | Decision | Record |
 |---|---|
 | Expo SDK 52→57 single-jump upgrade; expo-av→expo-audio; dead deps removed; ngrok URL moved to constants | docs/adr/0001 |
+| Optional shared API key (`SCAMSHIELD_API_KEY` / `X-API-Key`; `/health/` exempt; frontend does not send it yet) | docs/AUDIT.md #20 |
 | Caller numbers stored only as keyed hashes; missing key = hard 503 | docs/AUDIT.md #21 |
 | 30-day retention purge; no-end_time rows kept | docs/AUDIT.md #21 |
 | sqlite3 datetime adapter deprecations fixed at the boundary (string timestamps) | docs/STATUS.md |
-| train.py / gradio_interface.py excluded from the 90% coverage gate (need real model download/training) | AGENTS.md, ci.yml |
+| train.py excluded from the 90% coverage gate (training path needs a real model download/training) | AGENTS.md, ci.yml |
 
 ## 8. Failure modes
 
@@ -138,5 +146,7 @@ TLS termination is a deployment concern, documented not solved.
 - **STT service unreachable:** 502-class error, generic message.
 - **Missing caller key:** `/save-call/` refuses with 503 instead of
   storing plaintext.
+- **API key set, header missing/wrong:** protected endpoints return 401;
+  `/health/` stays open.
 - **Dead detection URL (frontend):** eliminated as a class; endpoints
   come from `constants/Api.ts`, never inline strings.

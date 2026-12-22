@@ -3,6 +3,50 @@
 All notable changes to ScamShield, newest first. Dates come from the
 commit history; the prototype was built 2025-02 and hardened 2026-09.
 
+## 2026-12-23 (backend modernization, v0.2.0)
+
+### Added
+
+- Optional API-key authentication (AUDIT #20): when `SCAMSHIELD_API_KEY`
+  is set, every application endpoint except `/health/` requires the
+  `X-API-Key` header (constant-time compare, 401 on missing/wrong); unset or
+  blank keeps the prototype open. `tests/test_auth.py` covers it. The
+  frontend does not send a key yet.
+- `accelerate>=1.16.0` dependency (required at runtime by transformers 5.x
+  `Trainer`); deptry DEP002 documents the indirect runtime import.
+- Training writes `model/scam_detector/metrics.json` with accuracy,
+  precision, recall, F1, macro-F1 and eval example count.
+
+### Changed
+
+- Target Python 3.14 (`.python-version`, `requires-python >=3.14`, only the
+  3.14 classifier, ruff/mypy `py314`/`3.14`, CI matrix `["3.14"]`). Python
+  3.15 was tried first and deferred: pyyaml/pyarrow needed MSVC source builds
+  on Windows. Package version bumped 0.1.0 -> 0.2.0.
+- Dependency floors refreshed: pandas 3.1.2, datasets 5.2.0, transformers
+  5.27.1, torch 2.16.0 (CPU index), fastapi 0.168.4, uvicorn 0.58.0,
+  pydantic 2.14.4, numpy 2.5.5, SpeechRecognition 3.18.0, audioop-lts 0.3.1,
+  filetype 1.2.0; dev: pytest 9.2.0, pytest-cov 7.1.0, ruff 0.17.8, mypy
+  2.5.0, httpx2 2.18.1.
+- `src/train.py`: removed `logging_dir` and the `evaluate` dependency;
+  `compute_metrics`/`_classification_stats` compute accuracy, precision,
+  recall, F1 and macro-F1 in NumPy; tokenizer loads from `MODEL_DIR` when
+  present; `DataCollatorWithPadding` replaces fixed padding in tokenization;
+  retrain feedback frames drop the pandas index column.
+- `src/backend.py`, `src/predict.py`, `src/dataset_setup.py` updated for the
+  fine-tuned tokenizer source and dynamic padding.
+- CI frontend job targets Node 26 and Expo SDK 58 (job renamed, setup-node
+  v7); Python job runs 3.14 only.
+- README/PRD/design/AGENTS/EVALUATION/STATUS/AUDIT/BUILD_LOG updated for
+  3.14, API-key auth, model metrics, the SDK 58/Node 26 target, and the
+  verified local gates (97 tests, 100% core coverage, 98% total).
+
+### Removed
+
+- Gradio demo UI (`src/gradio_interface.py`), `gradio`, `evaluate`, and
+  transitive lock packages `orjson`, `pillow`, `multidict`. Education
+  content remains served by `/education/` (expanded HTML).
+
 ## 2026-12-22 (repository recreation)
 
 ### Changed

@@ -29,13 +29,13 @@ non-tech-savvy users. See [PRD.md](PRD.md) for the full problem statement.
   30-day retention window.
 * Feedback loop: user corrections ("correct" / "incorrect") are stored and
   folded back into retraining via `train_model(retrain=True)`.
-* Education module: the warning signs of scam calls, in the Gradio UI and
-  the mobile app.
+* Education module: the warning signs of scam calls, in the mobile app and
+  the `/education/` API (HTML).
 
 ## Architecture
 
 ```
-Phone call audio (Expo/React Native app or Gradio demo)
+Phone call audio (Expo/React Native app)
         │  base64 audio chunk
         ▼
 FastAPI backend (src/backend.py)  ──►  SQLite (src/db.py, scam_calls.db)
@@ -50,16 +50,17 @@ DistilBERT scam classifier (src/predict.py, trained by src/train.py)
 {scam_probability, status, transcription}
 ```
 
-**Tech stack:** Python 3.12+, FastAPI, Transformers (DistilBERT),
-SpeechRecognition, pydub, Gradio, SQLite · uv for dependency management ·
-React Native 0.86 / Expo SDK 57 frontend (`frontend/`).
+**Tech stack:** Python 3.14+, FastAPI, Transformers (DistilBERT),
+SpeechRecognition, pydub, SQLite · uv for dependency management.
+Target frontend stack: React Native / Expo SDK 58 on Node 26 (`frontend/`).
 
 ## Screenshots
 
 Captured from a real run of this repository: the backend was started with
 `uv run uvicorn backend:app --app-dir src` and exercised with real audio
 over HTTP, and the frontend below is the SDK 57 web export
-(`npx expo export --platform web`) served and driven in a browser.
+(`npx expo export --platform web`) served and driven in a browser. The
+screenshots predate the SDK 58 frontend target.
 
 | Home | Record a call | Calls |
 |---|---|---|
@@ -74,7 +75,9 @@ navigation chrome comes from Expo Router's native tabs.
 
 ### Prerequisites
 
-* [uv](https://docs.astral.sh/uv/) (Python + dependency manager)
+* [uv](https://docs.astral.sh/uv/) (Python 3.14 + dependency manager; see
+  `.python-version`)
+* **Node 26** and npm for the Expo frontend (`frontend/`)
 * **ffmpeg** on your system PATH (pydub needs it to decode MP3/3GP/M4A/OGG
   audio; WAV works without it)
 * An internet connection that can reach Google Speech Recognition
@@ -87,19 +90,24 @@ uv sync              # creates .venv and installs the locked dependencies
 uv run pytest        # optional: run the test suite (offline, no model needed)
 ```
 
-### Train the model (required before first run)
+### Model weights (required before first run)
 
-No trained weights are committed to the repository. The first backend start
-would otherwise fall back to the *untrained* base model (it logs a loud
-warning). Produce real weights with:
+No trained weights are committed to the repository. Without them the
+backend falls back to the *untrained* base model and logs a loud warning;
+its scores are not meaningful and must not be demoed. Produce real weights
+locally with:
 
 ```bash
 uv run python src/train.py            # trains on src/dataset.csv (1,245 labelled records)
 ```
 
-Training records accuracy and metadata in SQLite (`model_metadata` table)
-and saves the model to `model/scam_detector/`. To fold in user feedback
-later: `PYTHONPATH=src uv run python -c "from train import train_model; train_model(retrain=True)"`.
+Training saves the model and tokenizer to `model/scam_detector/`, writes
+`metrics.json` there (accuracy, precision, recall, F1, macro-F1 and eval
+example count), and records accuracy and metadata in SQLite
+(`model_metadata`, served by `/model-info/`). Alternatively, download the
+`scamshield-distilbert-scam-detector-v1.0.zip` release asset when it is
+attached to a GitHub release and extract it into `model/scam_detector/`.
+To fold in user feedback later: `PYTHONPATH=src uv run python -c "from train import train_model; train_model(retrain=True)"`.
 
 ### Run the backend API
 
@@ -107,8 +115,18 @@ later: `PYTHONPATH=src uv run python -c "from train import train_model; train_mo
 # Required before saving calls that include a caller number (PII is stored
 # only as a keyed hash — a missing key makes /save-call return 503):
 export SCAMSHIELD_CALLER_KEY="a-long-random-secret"   # Windows: setx SCAMSHIELD_CALLER_KEY "a-long-random-secret"
+# Optional shared API key (AUDIT #20). When set, every application
+# endpoint except /health/ requires X-API-Key; unset or blank keeps the
+# prototype open. The mobile frontend does not send a key yet.
+export SCAMSHIELD_API_KEY="another-long-random-secret"   # Windows: setx SCAMSHIELD_API_KEY "another-long-random-secret"
 uv run python src/backend.py          # http://0.0.0.0:8000
 ```
+
+When `SCAMSHIELD_API_KEY` is set, clients must send
+`-H "X-API-Key: $SCAMSHIELD_API_KEY"` on `/detect-scam/`, `/save-call/`,
+`/abandoned-calls/`, `/education/` and `/model-info/`; `/health/` stays
+open. Keys are compared in constant time. Leave the variable unset while
+using the current frontend, which does not yet send the header.
 
 Saved call records are purged automatically when they are older than
 `CALL_RECORD_RETENTION_DAYS` (30 days, `src/config.py`); the purge runs at
@@ -125,21 +143,14 @@ Key endpoints:
 | `/model-info/` | GET | Latest training metadata |
 | `/education/` | GET | Scam-education HTML module |
 
-### Run the Gradio demo (no mobile app needed)
+All application endpoints except `/health/` require `X-API-Key` when
+`SCAMSHIELD_API_KEY` is set.
 
-```bash
-uv run python src/gradio_interface.py
-```
-
-Upload an audio file, get the transcript, scam probability and colour-coded
-verdict. (`share=True` opens a public tunnel; edit the source if you don't
-want that.)
-
-### Run the Expo frontend (SDK 57)
+### Run the Expo frontend (Node 26; Expo SDK 58 target)
 
 ```bash
 cd frontend
-npm install
+npm ci
 npx expo start            # press a for Android, i for iOS, w for web
 ```
 
@@ -147,7 +158,7 @@ The backend address the app records against lives in
 `frontend/constants/Api.ts` (default `http://localhost:8000`); change it
 there when the backend runs on another machine on your LAN.
 
-Frontend quality gates (all verified green on this revision):
+Frontend quality gates:
 
 ```bash
 cd frontend
@@ -165,14 +176,14 @@ uv run ruff format src tests       # format
 uv run mypy src                    # type-check
 uv run pytest --cov=src            # tests + coverage
 uv run deptry .                    # dependency hygiene (config in pyproject)
-uvx vulture src --min-confidence 80   # dead code
+uv run vulture src --min-confidence 80   # dead code
 ```
 
 CI (`.github/workflows/ci.yml`) runs on GitHub-hosted runners for pushes to
-`main` and pull requests: Python lint, format check, type-check, pytest and
-the ≥90 % core coverage floor on 3.12 and 3.13, plus the frontend job (tsc,
-jest, knip). The local gate commands and measured numbers are recorded in
-[docs/STATUS.md](docs/STATUS.md).
+`main` and pull requests: on Python 3.14 it runs lint, format check,
+type-check, pytest and the ≥90 % core coverage floor; the frontend job runs
+on Node 26 (Expo SDK 58 target; npm ci, tsc, jest, knip). The local gate
+commands and measured numbers are recorded in [docs/STATUS.md](docs/STATUS.md).
 
 See [docs/AUDIT.md](docs/AUDIT.md) for the codebase audit,
 [docs/design.md](docs/design.md) for the HLD/LLD,
@@ -199,6 +210,6 @@ See [LICENSE](LICENSE).
 ## CI
 
 The workflow is in `.github/workflows/ci.yml` and runs on every push to
-`main` and on pull requests. On GitHub-hosted runners it runs the Python
-gates on 3.12 and 3.13 (ruff check, ruff format --check, mypy, pytest, core
-coverage floor ≥90 %) and the frontend job (npm ci, tsc, jest, knip).
+`main` and on pull requests. On GitHub-hosted runners the Python gates run on
+3.14 (ruff check, ruff format --check, mypy, pytest, core coverage floor
+≥90 %) and the frontend job runs on Node 26 (npm ci, tsc, jest, knip).

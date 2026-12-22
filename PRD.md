@@ -1,7 +1,7 @@
 # PRD: ScamShield real-time scam call detection
 
 **Status:** hackathon prototype, actively hardened
-**Last updated:** 2026-09-14
+**Last updated:** 2026-12-23
 
 ## 1. Problem
 
@@ -54,9 +54,8 @@ call**, in plain language, with an action they can take immediately.
 3. **Adaptive retraining**: feedback labels ("correct"/"incorrect") are
    converted to training examples and merged into the dataset on retrain.
 4. **Education module**: scam warning signs and protection tips (API +
-   Gradio tab + mobile screens).
-5. **Mobile app** (Expo/React Native) and a **Gradio demo UI** for
-   desktop testing.
+   mobile screens).
+5. **Mobile app** (Expo/React Native; Expo SDK 58 on Node 26 target).
 6. **Dataset & training pipeline** (`src/dataset_setup.py`, `src/train.py`)
    on a 1,245-record English scam/normal dataset.
 
@@ -73,7 +72,7 @@ call**, in plain language, with an action they can take immediately.
 
 1. Detect per audio chunk within a call session identified by `call_id`.
 2. Classification thresholds: ≥0.8 Scam (red), ≥0.4 Suspicious (yellow),
-   else Safe (green), shared by backend, Gradio UI and app.
+   else Safe (green), shared by backend and app.
 3. Conversation context must survive across chunks of the same call
    (truncated to the most recent ~512 tokens).
 4. Stale sessions (>30 s without a chunk) must be reclaimable.
@@ -81,6 +80,10 @@ call**, in plain language, with an action they can take immediately.
    re-labelling the base dataset.
 6. Invalid input (bad base64, unknown/disallowed audio type, oversized
    payloads) must fail fast with 4xx responses, never 500.
+7. When `SCAMSHIELD_API_KEY` is set, every application endpoint except
+   `/health/` must require the `X-API-Key` header; unset/blank keeps the
+   prototype open, and the current frontend does not send a key yet
+   (AUDIT #20).
 
 ## 6. Non-functional requirements
 
@@ -93,14 +96,18 @@ call**, in plain language, with an action they can take immediately.
 * **Quality gates:** ruff + mypy clean, pytest offline-safe, ≥90 % line
   coverage on core modules, enforced by a coverage gate
   (`coverage report --fail-under=90`) run locally and in CI.
+* **Authentication:** optional shared API key (`SCAMSHIELD_API_KEY`,
+  `X-API-Key` header) compared in constant time; `/health/` is exempt.
 
 ## 7. Success criteria
 
 * Detection pipeline returns a verdict for a 3–10 s audio chunk on CPU
   without event-loop blocking.
 * Zero 500s on the documented invalid-input paths (covered by tests).
-* A trained model whose eval accuracy is recorded in `model_metadata` and
-  served by `/model-info/` (see EVALUATION.md for the honest current status).
+* A trained model whose eval accuracy, precision, recall and F1 are recorded
+  in `model/scam_detector/metrics.json`, with accuracy/metadata in
+  `model_metadata` served by `/model-info/` (see EVALUATION.md for the
+  honest current status).
 * Core-module test coverage ≥90 % in CI (currently 100 %).
 
 ## 8. Risks & mitigations

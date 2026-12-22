@@ -13,6 +13,8 @@ from __future__ import annotations
 import base64
 import binascii
 import logging
+import os
+import secrets
 import sqlite3
 import threading
 import time
@@ -26,6 +28,7 @@ import torch
 import uvicorn
 from fastapi import Body, Depends, FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.security import APIKeyHeader
 from pydantic import BaseModel
 
 import config
@@ -57,8 +60,9 @@ def load_model() -> tuple[Any, Any, str]:
     """
     from transformers import DistilBertForSequenceClassification, DistilBertTokenizer
 
+    tokenizer_source = str(config.MODEL_DIR) if config.MODEL_DIR.exists() else config.MODEL_NAME
     tokenizer = DistilBertTokenizer.from_pretrained(
-        config.MODEL_NAME, cache_dir=str(config.CACHE_DIR)
+        tokenizer_source, cache_dir=str(config.CACHE_DIR)
     )
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     try:
@@ -115,6 +119,29 @@ def get_db() -> Any:
 
 DbConn = Annotated[Any, Depends(get_db)]
 
+api_key_header = APIKeyHeader(name=config.API_KEY_HEADER, auto_error=False)
+
+
+def require_api_key(api_key: Annotated[str | None, Depends(api_key_header)]) -> None:
+    """Enforce the optional shared API key (AUDIT #20).
+
+    When ``config.API_KEY_ENV_VAR`` is unset or blank the API stays open, as
+    in the original prototype. When set, every protected endpoint requires
+    a matching ``X-API-Key`` header (compared in constant time).
+    """
+    expected = os.environ.get(config.API_KEY_ENV_VAR, "").strip()
+    if not expected:
+        return
+    provided = (api_key or "").strip()
+    if not provided or not secrets.compare_digest(
+        provided.encode("utf-8"), expected.encode("utf-8")
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or missing API key.",
+            headers={"WWW-Authenticate": "ApiKey"},
+        )
+
 
 def update_context(call_id: str, new_text: str, tok: Any) -> str:
     """Append ``new_text`` to a call's rolling conversation context."""
@@ -144,7 +171,7 @@ def update_context(call_id: str, new_text: str, tok: Any) -> str:
 # --- Endpoints ---------------------------------------------------------------
 
 
-@app.post("/detect-scam/")
+@app.post("/detect-scam/", dependencies=[Depends(require_api_key)])
 def detect_scam(request: ScamDetectionRequest) -> JSONResponse:
     """Detect scam probability for one audio chunk of an ongoing call."""
     if model is None or tokenizer is None or device is None:
@@ -188,7 +215,7 @@ def detect_scam(request: ScamDetectionRequest) -> JSONResponse:
     )
 
 
-@app.post("/save-call/")
+@app.post("/save-call/", dependencies=[Depends(require_api_key)])
 def save_call(
     database: DbConn,
     call_id: Annotated[str, Body()],
@@ -254,7 +281,7 @@ def save_call(
         cursor.close()
 
 
-@app.get("/abandoned-calls/")
+@app.get("/abandoned-calls/", dependencies=[Depends(require_api_key)])
 async def abandoned_calls() -> JSONResponse:
     """Drop call sessions that have not received a chunk recently."""
     now = time.time()
@@ -271,17 +298,26 @@ async def abandoned_calls() -> JSONResponse:
     return JSONResponse(content={"message": f"Removed {len(abandoned_ids)} abandoned calls."})
 
 
-@app.get("/education/")
+@app.get("/education/", dependencies=[Depends(require_api_key)])
 async def education_info() -> HTMLResponse:
     content = """
     <h2>Scam Detection Educational Module</h2>
-    <p>This module explains the warning signs of scam calls:</p>
+    <p>This module provides information on how to identify scam calls and avoid fraud.</p>
+    <h3>Common Signs of Scam Calls:</h3>
     <ul>
-        <li>Urgency and pressure tactics</li>
-        <li>Requests for confidential data</li>
-        <li>Unsolicited contact and suspicious offers</li>
+        <li><strong>Urgency:</strong> Scammers create urgency to force quick decisions.</li>
+        <li><strong>Request for personal details:</strong> Asking for bank details, OTPs, or personal data.</li>
+        <li><strong>Unsolicited contact:</strong> Unexpected calls or messages offering rewards or threats.</li>
+        <li><strong>Pressure tactics:</strong> Pushing you to act immediately without time to verify.</li>
     </ul>
-    <p>Always verify the identity of the caller and do not share sensitive information over the phone.</p>
+    <h3>Protection Tips:</h3>
+    <ul>
+        <li>Never share sensitive information over the phone.</li>
+        <li>Verify the caller using official contact channels.</li>
+        <li>Do not rush; take your time to assess any request.</li>
+        <li>Report suspicious communication to relevant authorities.</li>
+    </ul>
+    <p>This project uses machine learning to help detect scam calls in real time using audio analysis and NLP.</p>
     """
     return HTMLResponse(content=content)
 
@@ -291,7 +327,7 @@ async def health_check() -> dict[str, str]:
     return {"status": "ok", "message": "Scam Detection API is running."}
 
 
-@app.get("/model-info/")
+@app.get("/model-info/", dependencies=[Depends(require_api_key)])
 def model_info(database: DbConn) -> JSONResponse:
     """Return the most recent training metadata recorded by train.py."""
     try:

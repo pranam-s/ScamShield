@@ -1,6 +1,6 @@
 # Evaluation: model, system, and test quality
 
-**Last updated:** 2026-09-18 (see
+**Last updated:** 2026-12-23 (see
 docs/STATUS.md for the current gate numbers and the real-run evidence).
 This document reports only numbers that were actually produced on this
 repository. Nothing here is estimated or projected.
@@ -14,12 +14,13 @@ repository. Nothing here is estimated or projected.
   weight decay 0.01.
 * **Data:** `src/dataset.csv`: 1,245 labelled records (before feedback
   augmentation), split 90/10 train/eval with `seed=42` for reproducibility.
-* **Metric:** accuracy via the `evaluate` library, computed on the held-out
-  eval split at each epoch (`compute_metrics`).
+* **Metrics:** accuracy, precision, recall, F1 and macro-F1 computed in
+  NumPy on the held-out eval split (`compute_metrics`); the `evaluate`
+  dependency was removed in 2026-12.
 * **Where results live:** after training, accuracy + dataset version +
   epoch count are written to the SQLite `model_metadata` table and served by
-  `GET /model-info/`. This is the single source of truth: the API serves
-  whatever the last real training run produced.
+  `GET /model-info/`; `model/scam_detector/metrics.json` also records all
+  five metrics and the eval example count.
 
 ### Current status (honest)
 
@@ -36,9 +37,19 @@ Until a training run is done, the backend falls back to the *untrained*
 base model and logs a warning. Detection results from the fallback are not
 meaningful and must not be demoed.
 
-## 2. System-level evaluation (verified locally, 2026-09-14)
+## 2. System-level evaluation
 
-> Historical table from the 2026-09-14 run. The current gate (2026-09-18, Python 3.14) measures 347/347 gated statements, 100%: see docs/STATUS.md.
+Current offline suite (verified locally 2026-12-23, Python 3.14.8, torch
+2.16.0+cpu, transformers 5.27.1): **97 passed**, 2 upstream warnings;
+the core coverage gate measures **100% (362/362 statements)**, full
+`--cov=src` total is **98% (446/455)**, and `train.py` is **90%**
+(93 stmts, 9 missed); ruff check/format, mypy, deptry and vulture are clean.
+See docs/STATUS.md for details.
+
+### Historical table (2026-09-14 run)
+
+> Historical table from the 2026-09-14 run; superseded by the 2026-12-23
+> numbers above and docs/STATUS.md.
 These numbers come from the actual test run of this repository
 (Python 3.13.15, torch 2.14.0+cpu, transformers 5.16.1, last verified
 2026-09-14):
@@ -57,14 +68,16 @@ These numbers come from the actual test run of this repository
 | ruff check / ruff format | clean |
 | mypy | clean (7 source files) |
 
-**train.py exclusion justification:** the uncovered functions
-(`train_model`, `get_tokenizer_and_model`) require downloading the base
-DistilBERT weights and executing a full 3-epoch training run (hundreds of
-CPU-minutes), which is out of scope for unit CI. The testable pure logic
-(`compute_metrics`, split fraction) *is* tested; the rest is exercised
-manually per the README training step. If this project moves past
-prototype stage, the right fix is a tiny (e.g. 2-sample) dummy-model
-training integration test, not a gate exemption.
+**train.py exclusion justification:** the uncovered lines are
+`get_tokenizer_and_model()` (requires downloading the base DistilBERT
+weights) and the no-feedback retrain branch. The testable logic is now
+tested: `_classification_stats`, `compute_metrics`, `build_training_args`,
+plus a mocked training loop that verifies `metrics.json` and SQLite
+metadata writes without downloading weights. `train.py` remains excluded
+from the CI gate; `get_tokenizer_and_model()` and a real 3-epoch training
+run are exercised manually per the README training step. If this project
+moves past prototype stage, the right fix is a tiny dummy-model training
+integration test, not a gate exemption.
 
 ## 3. Known limitations
 
@@ -88,15 +101,20 @@ training integration test, not a gate exemption.
    503, never a silent fallback), legacy plaintext values are scrubbed to
    NULL by `init_db`, and call records are purged after
    `config.CALL_RECORD_RETENTION_DAYS` (30 days) at backend startup.
-7. **No authentication.** All endpoints are open; do not expose the API to
-   the public internet as-is.
+7. **Authentication is opt-in.** Setting `SCAMSHIELD_API_KEY` requires
+   `X-API-Key` on every application endpoint except `/health/` (constant-time
+   compare, 401 otherwise); unset/blank leaves the prototype open, and the
+   frontend does not send a key yet (AUDIT #20, fixed 2026-12-23).
+   `/docs` and the OpenAPI schema remain public.
 8. **Feedback-label conflicts.** When feedback contradicts the base dataset
    for the same text, retraining keeps the feedback label (feedback is
    concatenated last and duplicates are dropped, keeping the last
    occurrence).
-9. **Accuracy metric only.** Accuracy is computed on a balanced-ish small
-   split; precision/recall per class should be added before making claims
-   about real-world protection.
+9. **Small eval split; richer metrics now recorded.** `metrics.json` now
+   records accuracy, precision, recall, F1 and macro-F1 (NumPy, argmax),
+   replacing the removed `evaluate` dependency. The dataset/split are
+   still small and synthetic, and no trained weights are committed; treat
+   any absolute metric cautiously until a real training run is recorded.
 
 ## 4. How to reproduce
 

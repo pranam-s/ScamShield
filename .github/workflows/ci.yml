@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.12", "3.13"]
+        python-version: ["3.14"]
 
     steps:
       - uses: actions/checkout@v7
@@ -38,22 +38,22 @@ jobs:
         run: uv run pytest --cov=src --cov-report=term-missing
 
       - name: Core-module coverage gate (>= 90%)
-        # train.py / gradio_interface.py are excluded from the gate: their
-        # untested functions require a real model download + training run.
+        # train.py is excluded from the gate: its untested paths require a
+        # real model download + training run.
         run: |
           uv run coverage report \
             --include='src/predict.py,src/backend.py,src/dataset_setup.py,src/db.py,src/config.py' \
             --fail-under=90
 
   frontend:
-    name: "Frontend (Expo SDK 57): type-check, tests, dead-code"
+    name: "Frontend (Expo SDK 58): type-check, tests, dead-code"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 

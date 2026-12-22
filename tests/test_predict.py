@@ -201,7 +201,7 @@ def test_predict_scam_wraps_model_errors(
         predict.predict_scam("text", failing, torch.device("cpu"), tokenizer=fake_tokenizer)
 
 
-def test_get_tokenizer_loads_once(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_get_tokenizer_loads_once(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
     calls: list[str] = []
 
     class FakeHFTokenizer:
@@ -213,9 +213,34 @@ def test_get_tokenizer_loads_once(monkeypatch: pytest.MonkeyPatch) -> None:
     import transformers
 
     monkeypatch.setattr(predict, "_tokenizer", None)
+    monkeypatch.setattr(predict.config, "MODEL_DIR", tmp_path / "missing-model")
     monkeypatch.setattr(transformers, "DistilBertTokenizer", FakeHFTokenizer)
     first = predict.get_tokenizer()
     second = predict.get_tokenizer()
     assert first is second
     assert calls == [predict.config.MODEL_NAME]
     monkeypatch.setattr(predict, "_tokenizer", None)  # don't leak fake into other tests
+
+
+def test_get_tokenizer_prefers_fine_tuned_model_dir(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    calls: list[str] = []
+
+    class FakeHFTokenizer:
+        @classmethod
+        def from_pretrained(cls, name: str, cache_dir: Any = None) -> FakeHFTokenizer:
+            calls.append(name)
+            return cls()
+
+    import transformers
+
+    model_dir = tmp_path / "scam_detector"
+    model_dir.mkdir()
+    monkeypatch.setattr(predict, "_tokenizer", None)
+    monkeypatch.setattr(predict.config, "MODEL_DIR", model_dir)
+    monkeypatch.setattr(transformers, "DistilBertTokenizer", FakeHFTokenizer)
+    tokenizer = predict.get_tokenizer()
+    assert isinstance(tokenizer, FakeHFTokenizer)
+    assert calls == [str(model_dir)]
+    monkeypatch.setattr(predict, "_tokenizer", None)

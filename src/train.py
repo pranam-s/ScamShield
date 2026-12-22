@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import math
-import os
-from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
-import evaluate
 import numpy as np
 import pandas as pd
 import torch
 from datasets import Dataset
 from transformers import (
+    DataCollatorWithPadding,
     DistilBertForSequenceClassification,
     DistilBertTokenizer,
     Trainer,
@@ -30,22 +30,46 @@ logger = logging.getLogger(__name__)
 EVAL_SPLIT_FRACTION = 0.1  # fraction of the dataset held out for evaluation
 
 
-@lru_cache(maxsize=1)
-def _accuracy_metric() -> Any:
-    return evaluate.load("accuracy")
+def _safe_div(numerator: float, denominator: float) -> float:
+    return float(numerator / denominator) if denominator else 0.0
+
+
+def _classification_stats(predictions: np.ndarray, labels: np.ndarray) -> dict[str, float]:
+    """Return accuracy, precision, recall, F1 (positive class) and macro F1."""
+    preds = np.asarray(predictions)
+    refs = np.asarray(labels)
+    tp = int(np.sum((preds == 1) & (refs == 1)))
+    fp = int(np.sum((preds == 1) & (refs == 0)))
+    fn = int(np.sum((preds == 0) & (refs == 1)))
+    tn = int(np.sum((preds == 0) & (refs == 0)))
+    precision = _safe_div(tp, tp + fp)
+    recall = _safe_div(tp, tp + fn)
+    f1 = _safe_div(2 * precision * recall, precision + recall)
+    precision_neg = _safe_div(tn, tn + fn)
+    recall_neg = _safe_div(tn, tn + fp)
+    f1_neg = _safe_div(2 * precision_neg * recall_neg, precision_neg + recall_neg)
+    macro_f1 = (f1 + f1_neg) / 2
+    accuracy = _safe_div(tp + tn, len(refs))
+    return {
+        "accuracy": accuracy,
+        "precision": precision,
+        "recall": recall,
+        "f1": f1,
+        "macro_f1": macro_f1,
+    }
 
 
 def compute_metrics(p: Any) -> dict[str, float]:
-    metric = _accuracy_metric()
     predictions = np.argmax(p.predictions, axis=-1)
-    return metric.compute(predictions=predictions, references=p.label_ids)
+    return _classification_stats(predictions, p.label_ids)
 
 
 def get_tokenizer_and_model() -> tuple[DistilBertTokenizer, DistilBertForSequenceClassification]:
+    tokenizer_source = str(config.MODEL_DIR) if config.MODEL_DIR.exists() else config.MODEL_NAME
     tokenizer = DistilBertTokenizer.from_pretrained(
-        config.MODEL_NAME, cache_dir=str(config.CACHE_DIR)
+        tokenizer_source, cache_dir=str(config.CACHE_DIR)
     )
-    if os.path.exists(config.MODEL_DIR):
+    if config.MODEL_DIR.exists():
         model = DistilBertForSequenceClassification.from_pretrained(str(config.MODEL_DIR))
         logger.info("Loaded fine-tuned model from %s", config.MODEL_DIR)
     else:
@@ -54,6 +78,22 @@ def get_tokenizer_and_model() -> tuple[DistilBertTokenizer, DistilBertForSequenc
         )
         logger.info("Loaded pre-trained model %s", config.MODEL_NAME)
     return tokenizer, model
+
+
+def build_training_args() -> TrainingArguments:
+    """Build the Trainer arguments without coupling them to training."""
+    return TrainingArguments(
+        output_dir=str(config.PROJECT_ROOT / "results"),
+        eval_strategy="epoch",
+        per_device_train_batch_size=16,
+        per_device_eval_batch_size=16,
+        num_train_epochs=3,
+        save_strategy="epoch",
+        logging_steps=10,
+        report_to="none",
+        learning_rate=2e-5,
+        weight_decay=0.01,
+    )
 
 
 def train_model(
@@ -66,7 +106,7 @@ def train_model(
     """
     tokenizer, model = get_tokenizer_and_model()
 
-    if not retrain and os.path.exists(config.MODEL_DIR):
+    if not retrain and config.MODEL_DIR.exists():
         logger.info("Existing trained model found at %s; nothing to do.", config.MODEL_DIR)
         return model, tokenizer, str(config.MODEL_DIR)
 
@@ -85,7 +125,7 @@ def train_model(
             feedback_df = pd.DataFrame(feedback_examples)
             combined_df = pd.concat([initial_train_df, feedback_df], ignore_index=True)
             combined_df = combined_df.drop_duplicates(subset=["text"])
-            train_dataset = Dataset.from_pandas(combined_df)
+            train_dataset = Dataset.from_pandas(combined_df, preserve_index=False)
             logger.info("Combined training dataset size: %d", len(train_dataset))
         else:
             logger.info("No feedback data found; retraining on the base dataset only.")
@@ -93,19 +133,7 @@ def train_model(
     tokenized_train_dataset = tokenize_dataset(train_dataset, tokenizer=tokenizer)
     tokenized_eval_dataset = tokenize_dataset(eval_dataset, tokenizer=tokenizer)
 
-    training_args = TrainingArguments(
-        output_dir=str(config.PROJECT_ROOT / "results"),
-        eval_strategy="epoch",
-        per_device_train_batch_size=16,
-        per_device_eval_batch_size=16,
-        num_train_epochs=3,
-        save_strategy="epoch",
-        logging_dir=str(config.PROJECT_ROOT / "logs"),
-        logging_steps=10,
-        report_to="none",
-        learning_rate=2e-5,
-        weight_decay=0.01,
-    )
+    training_args = build_training_args()
 
     optimizer = torch.optim.AdamW(
         model.parameters(),
@@ -128,17 +156,32 @@ def train_model(
         args=training_args,
         train_dataset=tokenized_train_dataset,
         eval_dataset=tokenized_eval_dataset,
+        data_collator=DataCollatorWithPadding(tokenizer=tokenizer),
         compute_metrics=compute_metrics,
         optimizers=(optimizer, scheduler),
     )
 
     trainer.train()
-    os.makedirs(config.MODEL_DIR, exist_ok=True)
-    model.save_pretrained(str(config.MODEL_DIR))
-    tokenizer.save_pretrained(str(config.MODEL_DIR))
+    model_dir = Path(str(config.MODEL_DIR))
+    model_dir.mkdir(parents=True, exist_ok=True)
+    model.save_pretrained(str(model_dir))
+    tokenizer.save_pretrained(str(model_dir))
 
-    eval_metrics = trainer.evaluate(eval_dataset=tokenized_eval_dataset)
-    accuracy = eval_metrics.get("eval_accuracy")
+    prediction_output = trainer.predict(tokenized_eval_dataset)
+    predictions = np.argmax(prediction_output.predictions, axis=-1)
+    stats = _classification_stats(predictions, np.asarray(prediction_output.label_ids))
+    metrics_payload: dict[str, Any] = {
+        "model_name": config.MODEL_NAME,
+        "dataset_version": config.DATASET_VERSION,
+        "training_epochs": training_args.num_train_epochs,
+        "eval_examples": len(eval_dataset),
+        **stats,
+    }
+    (model_dir / "metrics.json").write_text(
+        json.dumps(metrics_payload, indent=2) + "\n", encoding="utf-8"
+    )
+
+    accuracy = stats["accuracy"]
     with db.connection() as database:
         database.execute(
             """

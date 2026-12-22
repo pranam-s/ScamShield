@@ -1,59 +1,59 @@
 [project]
 name = "scamshield"
-version = "0.1.0"
-description = "ScamShield - real-time scam phone call detection: FastAPI backend, DistilBERT scam classifier, and Gradio demo UI."
+version = "0.2.0"
+description = "ScamShield - real-time scam phone call detection: FastAPI backend and DistilBERT scam classifier."
 readme = "README.md"
 license = { file = "LICENSE" }
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 keywords = ["scam-detection", "nlp", "distilbert", "fastapi", "speech-recognition"]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Operating System :: OS Independent",
     "Topic :: Security",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 dependencies = [
-    "pandas>=2.2",
-    "datasets>=3.0",
-    "transformers>=4.46",
-    "torch>=2.6",
-    "fastapi>=0.115",
-    "uvicorn>=0.32",
+    "pandas>=3.1.2",
+    "datasets>=5.2.0",
+    "transformers>=5.27.1",
+    # transformers 5.x Trainer requires accelerate.
+    "accelerate>=1.16.0",
+    "torch>=2.16.0",
+    "fastapi>=0.168.4",
+    "uvicorn>=0.58.0",
     # backend.py imports pydantic directly (request/response models).
-    "pydantic>=2.9",
+    "pydantic>=2.14.4",
     # train.py uses numpy directly alongside the HF stack.
-    "numpy>=2.1",
-    "SpeechRecognition>=3.10",
+    "numpy>=2.5.5",
+    "SpeechRecognition>=3.18.0",
     "pydub>=0.25.1",
-    # Python 3.13 removed the stdlib audioop module (PEP 594) which pydub relies on.
-    "audioop-lts>=0.2.1; python_version >= '3.13'",
-    "gradio>=5.0",
-    "evaluate>=0.4.3",
-    "filetype>=1.2",
+    # Python 3.13+ removed the stdlib audioop module (PEP 594) which pydub relies on.
+    "audioop-lts>=0.3.1; python_version >= '3.13'",
+    "filetype>=1.2.0",
 ]
 
 [tool.deptry]
 # src/ is a flat layout imported without a package prefix.
-known_first_party = ["backend", "config", "db", "dataset_setup", "gradio_interface", "predict", "train"]
+known_first_party = ["backend", "config", "db", "dataset_setup", "predict", "train"]
 
 [tool.deptry.package_module_name_map]
 SpeechRecognition = "speech_recognition"
 
 [tool.deptry.per_rule_ignores]
 # DEP002 (declared, never imported directly): pydub's PEP 594 shim for
-# Python 3.13+, imported by pydub itself.
-DEP002 = ["audioop-lts"]
+# Python 3.13+, imported by pydub itself, and accelerate, required by
+# transformers 5.x at Trainer runtime.
+DEP002 = ["audioop-lts", "accelerate"]
 
 [dependency-groups]
 dev = [
-    "pytest>=8.3",
-    "pytest-cov>=6.0",
-    "ruff>=0.8",
-    "mypy>=1.13",
-    # required by fastapi.testclient
-    "httpx2>=2.13.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
+    "mypy>=2.5.0",
+    # required by starlette.testclient
+    "httpx2>=2.18.1",
     "deptry>=0.25.1",
     "vulture>=2.16",
 ]
@@ -75,7 +75,6 @@ addopts = "-ra"
 
 [tool.coverage.run]
 source = ["src"]
-omit = ["src/gradio_interface.py"]
 
 [tool.coverage.report]
 show_missing = true
@@ -88,7 +87,7 @@ exclude_lines = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py314"
 extend-exclude = ["frontend"]
 
 [tool.ruff.lint]
@@ -108,7 +107,7 @@ ignore = [
 ]
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.14"
 ignore_missing_imports = true
 check_untyped_defs = true
 warn_unused_ignores = true
@@ -116,6 +115,6 @@ no_implicit_optional = true
 warn_redundant_casts = true
 
 [[tool.mypy.overrides]]
-module = ["torch.*", "transformers.*", "datasets.*", "evaluate.*", "pydub.*", "speech_recognition.*", "filetype.*", "gradio.*", "uvicorn.*"]
+module = ["torch.*", "transformers.*", "datasets.*", "pydub.*", "speech_recognition.*", "filetype.*", "uvicorn.*"]
 ignore_missing_imports = true
 follow_imports = "skip"

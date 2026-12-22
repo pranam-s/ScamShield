@@ -45,6 +45,13 @@ CALL_RECORD_RETENTION_DAYS = 30
 # not accepted by the API and fails at request time.
 TRANSCRIPTION_LANGUAGE = "en-IN"
 
+# --- API authentication (AUDIT #20) ---
+# Optional shared secret. When SCAMSHIELD_API_KEY is unset or blank the API
+# keeps the prototype's open behaviour; when set, every application endpoint
+# except /health/ requires the X-API-Key header.
+API_KEY_ENV_VAR = "SCAMSHIELD_API_KEY"
+API_KEY_HEADER = "X-API-Key"
+
 # --- Server ---
 HOST = "0.0.0.0"
 PORT = 8000

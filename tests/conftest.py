@@ -88,6 +88,7 @@ def client(
         lambda: (fake_tokenizer, fake_model, "test-scam-model"),
     )
     monkeypatch.setenv(config.CALLER_KEY_ENV_VAR, "test-caller-key")
+    monkeypatch.delenv(config.API_KEY_ENV_VAR, raising=False)
     backend.active_calls.clear()
     with TestClient(backend.app) as test_client:
         yield test_client

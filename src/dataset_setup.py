@@ -34,7 +34,7 @@ def tokenize_dataset(dataset: Dataset, tokenizer: Any | None = None) -> Dataset:
     tok = tokenizer if tokenizer is not None else get_tokenizer()
 
     def tokenize_function(examples: dict[str, list[str]]) -> dict[str, list[list[int]]]:
-        return tok(examples["text"], padding="max_length", truncation=True)
+        return tok(examples["text"], truncation=True, max_length=512)
 
     tokenized_dataset = dataset.map(tokenize_function, batched=True)
     if "text" in tokenized_dataset.column_names:

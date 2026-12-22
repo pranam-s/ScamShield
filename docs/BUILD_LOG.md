@@ -7,7 +7,7 @@ numbers in docs/EVALUATION.md and docs/STATUS.md.
 ## Phase 1: hackathon build (original team)
 
 The product was built end to end in a hackathon sprint: FastAPI backend,
-DistilBERT classifier, SQLite storage, Gradio demo, Expo app. The sprint
+DistilBERT classifier, SQLite storage, browser demo UI, Expo app. The sprint
 left behind the debt the audit would later catalogue: an ngrok tunnel URL
 hardcoded in the recording screen, a venv committed to git, plaintext
 caller numbers, no migration story, and frontend dependencies pinned to
@@ -104,3 +104,38 @@ required, found by typecheck and by reading installed package code:
   does not fabricate; `/model-info/` stays honestly empty until then.
 - **Incremental 52→53→…→57:** rejected in ADR-0001 for a CNG app with no
   native directories.
+
+## Phase 5: backend modernization (2026-12-23)
+
+- **Python 3.14 target.** `.python-version`, `requires-python >=3.14`,
+  classifiers, ruff/mypy targets and the CI matrix now target Python 3.14
+  only. Python 3.15 was attempted first and deferred: `pyyaml` and `pyarrow`
+  needed MSVC source builds on this Windows machine, so 3.14 was the latest
+  workable version.
+- **Dependency refresh.** Floor versions moved to the current lock:
+  pandas 3.1.2, datasets 5.2.0, transformers 5.27.1, torch 2.16.0+cpu,
+  fastapi 0.168.4, uvicorn 0.58.0, pydantic 2.14.4, numpy 2.5.5,
+  SpeechRecognition 3.18.0, audioop-lts 0.3.1, filetype 1.2.0; dev tools
+  pytest 9.2.0, pytest-cov 7.1.0, ruff 0.17.8, mypy 2.5.0, httpx2 2.18.1.
+  Added `accelerate>=1.16.0` because transformers 5.x's `Trainer` requires it
+  at runtime (deptry DEP002 ignores the indirect runtime import).
+- **Gradio demo removed.** `src/gradio_interface.py` and the `gradio` +
+  `evaluate` dependencies are gone; the lock also drops transitive `orjson`,
+  `pillow` and `multidict`. The education content stays at `/education/`
+  (expanded HTML). The package version is 0.2.0.
+- **Training metrics without `evaluate`.** `src/train.py` computes accuracy,
+  precision, recall, F1 and macro-F1 in NumPy, writes
+  `model/scam_detector/metrics.json`, uses `DataCollatorWithPadding` for
+  dynamic padding and loads the tokenizer from `MODEL_DIR` when weights exist.
+  `logging_dir` was removed for transformers 5.x. Tests mock the training loop
+  offline (no model download in CI).
+- **Optional API-key auth (AUDIT #20).** When `SCAMSHIELD_API_KEY` is set,
+  every application endpoint except `/health/` requires `X-API-Key`, compared
+  in constant time; missing/wrong returns 401. Unset or blank keeps the
+  prototype open. The frontend does not send a key yet; `tests/test_auth.py`
+  covers it.
+- **CI and docs.** CI Python matrix is `["3.14"]`; the frontend job runs on
+  Node 26 with the Expo SDK 58 target label (`actions/setup-node@v7`).
+  README/PRD/design/AGENTS/STATUS/AUDIT/EVALUATION/CHANGELOG were updated
+  from the verified local run: 97 tests passed, 100% core coverage (362/362
+  statements), 98% total (446/455), ruff/mypy/deptry/vulture clean.
