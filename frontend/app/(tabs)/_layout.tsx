@@ -33,7 +33,7 @@ export default function TabLayout() {
         name="landing"  // This should be the route for landing.tsx
         options={{
           title: 'Home',
-          tabBarIcon: ({ color }) => <Ionicons size={28} name="home" color={color} />,  // Home icon from Ionicons
+          tabBarIcon: ({ color }) => <Ionicons size={28} name="home" color={color as string} />,  // Home icon from Ionicons
         }}
       />
 
@@ -42,7 +42,7 @@ export default function TabLayout() {
         name="history"  // Assuming history.tsx will be your screen for History
         options={{
           title: 'History',
-          tabBarIcon: ({ color }) => <Ionicons size={28} name="time" color={color} />,  // Clock icon for History
+          tabBarIcon: ({ color }) => <Ionicons size={28} name="time" color={color as string} />,  // Clock icon for History
         }}
       />
 
@@ -51,7 +51,7 @@ export default function TabLayout() {
         name="setting"  // Assuming settings.tsx will be your screen for Settings
         options={{
           title: 'Settings',
-          tabBarIcon: ({ color }) => <Ionicons size={28} name="settings" color={color} />,  // Gear icon for Settings (settings)
+          tabBarIcon: ({ color }) => <Ionicons size={28} name="settings" color={color as string} />,  // Gear icon for Settings (settings)
         }}
       />
     </Tabs>

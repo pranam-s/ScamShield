@@ -1,12 +1,13 @@
-// expo-router vendors its own React Navigation stack in SDK 57 and no longer
-// declares the standalone @react-navigation packages as peers, so tab-bar
-// helpers import the types/components from the vendored modules to stay
-// type-compatible with what <Tabs> actually passes.
-import type { BottomTabBarButtonProps } from 'expo-router/build/react-navigation/bottom-tabs';
-import { PlatformPressable } from 'expo-router/build/react-navigation/elements';
+// expo-router exposes its vendored React Navigation helpers from
+// `expo-router/react-navigation`; the SDK 57 `expo-router/build/react-navigation`
+// deep import path is no longer supported in SDK 58.
+import { PlatformPressable } from 'expo-router/react-navigation';
 import * as Haptics from 'expo-haptics';
+import type { ComponentProps } from 'react';
 
-export function HapticTab(props: BottomTabBarButtonProps) {
+type HapticTabProps = ComponentProps<typeof PlatformPressable>;
+
+export function HapticTab(props: HapticTabProps) {
   return (
     <PlatformPressable
       {...props}
