@@ -106,9 +106,9 @@ Training saves the model and tokenizer to `model/scam_detector/`, writes
 counts `tn`/`fp`/`fn`/`tp` and eval example count), and records accuracy
 and metadata in SQLite (`model_metadata`, served by `/model-info/`).
 Alternatively, download the `scamshield-distilbert-scam-detector-v1.0.zip`
-release asset when it is attached to a GitHub release and extract it into
-`model/` (the archive's top-level `scam_detector/` folder creates
-`model/scam_detector/` and includes `metrics.json`).
+release asset from the GitHub release and extract it into `model/` (the
+archive's top-level `scam_detector/` folder creates `model/scam_detector/`
+and includes `metrics.json`).
 To fold in user feedback later: `PYTHONPATH=src uv run python -c "from train import train_model; train_model(retrain=True)"`.
 
 Measured on the real 2026-12-23 CPU run (3 epochs, 1,120 training records,

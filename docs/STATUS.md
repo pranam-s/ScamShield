@@ -27,8 +27,7 @@ Backend (Windows, Python 3.14.8, uv 0.14.0, uv-managed venv):
 
 ## Real training and model verification, 2026-12-23 (IST)
 
-Command: `uv --directory L:\projects\ScamShield run python src/train.py`
-(equivalent to `uv run python src/train.py` from the repo root), with
+Command (from the repo root): `uv run python src/train.py`, with
 `HF_HUB_DISABLE_TELEMETRY=1` and `TOKENIZERS_PARALLELISM=false`. Log:
 `logs/train-2026-12-23.log` (gitignored).
 

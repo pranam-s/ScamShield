@@ -58,10 +58,11 @@ Confusion matrix (rows = true label, columns = predicted label):
 | True normal (0) | TN = 64 | FP = 1 |
 | True scam (1) | FN = 0 | TP = 60 |
 
-Weights are not committed to the repository (`model/` is gitignored). They
-are packaged as the `scamshield-distilbert-scam-detector-v1.0.zip` GitHub
-release asset, whose top-level `scam_detector/` folder contains the weights,
-tokenizer/config files and `metrics.json`; extract it into `model/`.
+Weights are not committed to the repository (`model/` is gitignored).
+Download the `scamshield-distilbert-scam-detector-v1.0.zip` release asset
+from the GitHub release and extract it into `model/`; its top-level
+`scam_detector/` folder contains the weights, tokenizer/config files and
+`metrics.json`.
 
 **Caveat:** the eval split is a single unstratified 125-record sample from
 a small synthetic-style dataset with one seed. One false positive is the
