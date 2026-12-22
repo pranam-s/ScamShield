@@ -1,9 +1,9 @@
 # ScamShield codebase audit: 2026-09-09
 
-Full review of the Python backend (`src/`), repository hygiene, packaging and
-docs. Each finding lists severity, status, and the action taken. "Fixed"
-items are covered by tests in `tests/`; "Open" items are deliberate,
-documented deferrals with a recommended follow-up.
+This is a full review of the Python backend (`src/`), repository hygiene,
+packaging and docs. Each finding lists severity, status and the action
+taken. "Fixed" items are covered by tests in `tests/`. "Open" items are
+deliberate, documented deferrals with a recommended follow-up.
 
 | # | Severity | Finding | Status | Action |
 |---|----------|---------|--------|--------|
@@ -40,34 +40,35 @@ documented deferrals with a recommended follow-up.
 
 ## Testing notes
 
-- 2026-09-14 remediation (#21): the suite grew from 61 to 74 tests; the
-  caller-number hashing, legacy-plaintext scrub and retention purge are all
-  covered, including a byte-level check that the plaintext number is absent
-  from the SQLite file itself. Core modules remain at 100 % line coverage.
-- Tests never touch the network: the Hugging Face loader is stubbed via
+- 2026-09-14 remediation (#21): the suite grew from 61 to 74 tests.
+  Caller-number hashing, the legacy-plaintext scrub and the retention purge
+  are all covered, including a byte-level check that the plaintext number is
+  absent from the SQLite file itself. Core modules remain at 100 % line
+  coverage.
+- Tests never touch the network. The Hugging Face loader is stubbed via
   `sys.modules` (transformers 5.x lazy modules defeat plain attribute
-  monkeypatching; see `tests/test_backend_advanced.py`), and speech
-  recognition / audio conversion are stubbed at the module boundary.
-- 2026-12-23 modernization: the suite has 97 offline tests. `train.py`
-  sits at 90 % line coverage (93 stmts, 9 missed): metric helpers,
+  monkeypatching, see `tests/test_backend_advanced.py`), and speech
+  recognition and audio conversion are stubbed at the module boundary.
+- 2026-12-23 modernization: the suite has 97 offline tests. `train.py` sits
+  at 90 % line coverage (93 stmts, 9 missed). Metric helpers,
   training-argument construction and a mocked training loop are covered
-  without downloading weights; `get_tokenizer_and_model()` (lines 68-80)
-  and the no-feedback retrain branch (line 131) still require a real model
-  download/dataset. `train.py` is excluded from the CI coverage gate; the
-  gate (`coverage report --fail-under=90`) covers `predict`, `backend`,
-  `dataset_setup`, `db`, `config`, currently 100 % (362/362 statements).
+  without downloading weights, while `get_tokenizer_and_model()` (lines
+  68-80) and the no-feedback retrain branch (line 131) still require a real
+  model download/dataset. `train.py` is excluded from the CI coverage gate.
+  That gate (`coverage report --fail-under=90`) covers `predict`, `backend`,
+  `dataset_setup`, `db` and `config`, currently 100 % (362/362 statements).
   Full `--cov=src` total is 98 % (446/455).
 - The test suite caught a real regression during the remediation (missing
-  `config.DATABASE_PATH`), validating the investment.
+  `config.DATABASE_PATH`), which validated the investment.
 
 ## Dependabot alert triage: 2026-09-16
 
-The first Dependabot listing showed 161 open alerts; the live API at triage time showed
-**164** (5 critical / 95 high / 51 medium / 13 low), all npm, all against
-`frontend/package-lock.json`. Method: every alert's `vulnerable_version_range`
-was semver-matched against every locked instance of that package in the
-refreshed lock (`node_modules/<pkg>` copies included), not just the hoisted
-entry.
+The first Dependabot listing showed 161 open alerts. At triage time the live
+API showed 164 (5 critical / 95 high / 51 medium / 13 low), all npm and all
+against `frontend/package-lock.json`. For each alert we semver-matched its
+`vulnerable_version_range` against every locked instance of that package in
+the refreshed lock, including `node_modules/<pkg>` copies, not only the
+hoisted entry.
 
 | Disposition | Alerts | Detail |
 |---|---|---|
@@ -77,26 +78,24 @@ entry.
 
 Safe-set applied (no `package.json` change, majors untouched):
 
-- `npm update`: refreshes the lock within declared semver ranges: expo
-  52.0.31 → 52.0.49 and ~2,700 transitive lines refreshed; axios
-  1.7.9 → 1.20.0, uuid 11.0.5 → 11.1.1, react-native stays 0.76.7.
+- `npm update`: refreshes the lock within declared semver ranges (expo
+  52.0.31 → 52.0.49, with ~2,700 transitive lines refreshed). Axios goes
+  1.7.9 → 1.20.0 and uuid 11.0.5 → 11.1.1, while react-native stays 0.76.7.
 - `npm audit fix` (non-breaking only): expo-router 4.0.17 → 4.0.20,
   @expo/plist 0.2.1 → 0.2.2.
-- Measured result: `npm audit` findings 60 → 26 (60 on the pre-refresh
-  tree at triage start; 26 re-verified on a clean `npm ci` of the
-  refreshed lock), and all 26 route through the planned SDK major.
+- Measured result: `npm audit` findings went 60 → 26. That is 60 on the
+  pre-refresh tree at triage start and 26 re-verified on a clean `npm ci` of
+  the refreshed lock, with all 26 routing through the planned SDK major.
 
-Gates at this commit: backend pytest 74/74 + ruff clean (backend untouched);
-frontend jest 1/1 (`components/__tests__/ThemedText-test.tsx` + snapshot)
-against the refreshed expo 52.0.49 tree, re-run green after a clean
-`npm ci` from the committed lock.
+Gates at this commit: backend pytest 74/74 and ruff clean (backend
+untouched), frontend jest 1/1 (`components/__tests__/ThemedText-test.tsx` +
+snapshot) against the refreshed expo 52.0.49 tree, re-run green after a
+clean `npm ci` from the committed lock.
 
 Independent re-verification (2026-09-17): every number above was re-derived
-from the alert and lock data; alerts were re-semver-matched against the
-refreshed
-lock with a
-depth-aware matcher (all `node_modules/**` instances, not just hoisted
-entries: 34 apply / 118 version-line misses / 12 packages absent = 130
-stale), and the `npm audit` endpoints re-measured. Two corrections landed:
-axios was bumped 1.7.9 → 1.20.0 (not "stays"), and the audit delta is
-60 → 26 (an earlier "27 → 26" note was not reproducible).
+from the alert and lock data. Alerts were re-semver-matched against the
+refreshed lock with a depth-aware matcher (all `node_modules/**` instances,
+not just hoisted entries: 34 apply / 118 version-line misses / 12 packages
+absent = 130 stale), and the `npm audit` endpoints were re-measured. Two
+corrections landed: axios was bumped 1.7.9 → 1.20.0 (not "stays"), and the
+audit delta is 60 → 26 (an earlier "27 → 26" note was not reproducible).

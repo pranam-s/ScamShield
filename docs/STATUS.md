@@ -1,15 +1,15 @@
 # Status: honest state
 
-Updated: 2026-12-23 (IST): backend modernization (Python 3.14, dependency
-refresh, Gradio demo removed, optional API-key auth, NumPy metrics), the
-Expo frontend upgrade to SDK 58 on Node 26, a real CPU training run of the
-DistilBERT model, end-to-end model verification, and release-asset
-packaging. GitHub Actions stays enabled; repository recreated from the
-cleaned history.
+Updated: 2026-12-23 (IST), covering backend modernization (Python 3.14,
+dependency refresh, Gradio demo removed, optional API-key auth, NumPy
+metrics), the Expo frontend upgrade to SDK 58 on Node 26, a real CPU
+training run of the DistilBERT model, end-to-end model verification and
+release-asset packaging. GitHub Actions stays enabled, and the repository
+was recreated from the cleaned history.
 
 Last full local gate records: 2026-12-23 (IST). All commands below were
-executed on this repository; nothing is projected. The frontend record is
-from the merged Expo SDK 58 / Node 26 tree.
+executed on this repository, and nothing is projected. The frontend record
+comes from the merged Expo SDK 58 / Node 26 tree.
 
 ## Final backend gate, 2026-12-23 (real output, clean tree)
 
@@ -44,16 +44,16 @@ Command (from the repo root): `uv run python src/train.py`, with
 | `/model-info/` (TestClient lifespan) | 200: `{"model_name":"distilbert-base-uncased","training_date":"2026-12-22 18:50:57","dataset_version":"1.0","accuracy":0.992,"training_epochs":3,"number_labels":2}` (SQLite UTC timestamp; row in gitignored `scam_calls.db`) |
 | Release asset | `model/scam_detector/` (weights, tokenizer/config, `metrics.json`) zipped as `scamshield-distilbert-scam-detector-v1.0.zip`, 246,914,783 bytes, SHA256 `84c8ef00b91ac967549ba86d904cfa1926928d08233d20c10e9ceab4fff6824d`; stored outside git, not committed |
 
-Caveat: one unstratified 125-record eval split from a small synthetic-style
-dataset and one seed; the metrics have wide uncertainty and are not a
-real-world generalization claim. Weights are not committed, so a fresh
-clone still falls back to the untrained base model until the release asset
-is extracted into `model/` or training is run.
+Caveat: this is one unstratified 125-record eval split from a small
+synthetic-style dataset with one seed. The metrics have wide uncertainty
+and are not a real-world generalization claim. Weights are not committed,
+so a fresh clone still falls back to the untrained base model until the
+release asset is extracted into `model/` or training is run.
 
 Frontend record (2026-12-23, Expo SDK 58 tree: expo 58.1.4, expo-router
 58.1.1, react-native 0.88.2, react 19.3.0, jest-expo 58.0.17, jest 30.5.2,
-@testing-library/react-native 14.1.1, typescript 6.0.3; Node 26.15.1 / npm
-11.10.1):
+@testing-library/react-native 14.1.1, typescript 6.0.3, on Node 26.15.1 /
+npm 11.10.1):
 
 | Gate | Result |
 |---|---|
@@ -67,80 +67,80 @@ Frontend record (2026-12-23, Expo SDK 58 tree: expo 58.1.4, expo-router
 | `npm audit --omit=dev` | 0 vulnerabilities |
 | `npm audit` (full) | 4 high severity entries, all dev-only `parse5` 7.x via `jest-environment-jsdom` → `jsdom`/`@types/jsdom`; documented in ADR-0002 |
 
-CI (`.github/workflows/ci.yml`): Python matrix `["3.14"]` with the gates
-above plus the coverage floor, and the frontend job on Node 26
-(`Frontend (Expo SDK 58): type-check, tests, dead-code`; npm ci, tsc, jest,
-knip). GitHub Actions is enabled and runs on pushes to `main` and pull
-requests.
+CI (`.github/workflows/ci.yml`) runs the Python matrix `["3.14"]` with the
+gates above plus the coverage floor, alongside the frontend job on Node 26
+(`Frontend (Expo SDK 58): type-check, tests, dead-code`, running npm ci,
+tsc, jest and knip). GitHub Actions is enabled and runs on pushes to `main`
+and pull requests.
 
 ## Feature run (2026-09-18, historical real evidence)
 
-Recorded before the 2026-12-23 API-key change. At that time
-`SCAMSHIELD_API_KEY` was unset, so endpoints were open; with the key set,
-every application endpoint except `/health/` requires `X-API-Key`.
+Recorded before the 2026-12-23 API-key change, when `SCAMSHIELD_API_KEY`
+was unset and endpoints were open. With the key set, every application
+endpoint except `/health/` requires `X-API-Key`.
 
 Backend (`uv run uvicorn backend:app --app-dir src`, fresh database):
 
 - `/health/` → 200 `{"status":"ok",...}`.
-- `/model-info/` → 200 `"No model metadata found"`; honest: no trained
-  weights exist in the repo, none claimed anywhere.
+- `/model-info/` → 200 `"No model metadata found"`. No trained weights
+  existed in the repo, and none were claimed anywhere.
 - `/education/` → 200, HTML education module.
 - `/abandoned-calls/` → 200, `{"message":"Removed 0 abandoned calls."}`.
-- `/detect-scam/` with a synthetic 440 Hz tone WAV → 422 `"Speech
-  recognition could not understand the audio"` (correct behavior for
-  non-speech input; the STT leg genuinely ran).
+- `/detect-scam/` with a synthetic 440 Hz tone WAV → 422
+  `"Speech recognition could not understand the audio"` (correct behavior
+  for non-speech input, and the STT leg genuinely ran).
 - `/detect-scam/` with a real speech WAV (a narrated passage) → 200 with
   `scam_probability: 0.5353`, `status: "Suspicious"`, and an accurate
-  transcription of the passage: the full decode → WAV → STT →
-  DistilBERT pipeline executed for real. The mid-range score is the
-  documented base-model fallback behavior (no fine-tuned weights exist).
+  transcription of the passage, so the full decode → WAV → STT → DistilBERT
+  pipeline executed for real. The mid-range score is the documented
+  base-model fallback behavior (no fine-tuned weights exist).
 - `/save-call/` with an unknown call id → 404 `"Call ID not found."`
   (saving completes a call the app tracked, by design).
 
-Frontend: the SDK 57 web export was served and driven in headless
-Chromium; screenshots of the home, recording, call, study, landing,
-history, and settings screens in docs/screenshots/ are from that run. The
-call screen shot also exposed and verified the fix for an unstyled action
-image that rendered at full intrinsic size.
+Frontend: the SDK 57 web export was served and driven in headless Chromium.
+Screenshots of the home, recording, call, study, landing, history and
+settings screens in docs/screenshots/ are from that run. The call screen
+shot also exposed and verified the fix for an unstyled action image that
+rendered at full intrinsic size.
 
 ## Known residuals (deliberate, documented)
 
-- **Weights stay out of git; eval split is small.** A real fine-tuned
+- Weights stay out of git, and the eval split is small. A real fine-tuned
   model was trained and verified locally on 2026-12-23 (metrics above and
-  in EVALUATION.md), but `model/` is gitignored, so a fresh clone still
-  falls back to the untrained base model until the
+  in EVALUATION.md), but `model/` is gitignored. A fresh clone still falls
+  back to the untrained base model until the
   `scamshield-distilbert-scam-detector-v1.0.zip` release asset is extracted
   into `model/` or `uv run python src/train.py` is run. The 125-record
   unstratified eval split comes from a small synthetic-style dataset with
-  one seed; treat the metrics as a smoke-test baseline, not real-world
+  one seed. Treat the metrics as a smoke-test baseline, not real-world
   accuracy.
-- **2 upstream warnings** remain (starlette/anyio, SpeechRecognition/aifc);
-  not suppressible at this repo without hiding upstream defects.
-- **Optional API-key auth is not sent by the frontend.** Setting
-  `SCAMSHIELD_API_KEY` protects every application endpoint except `/health/`;
-  the current frontend does not send `X-API-Key`, so leave it unset until
-  the app adds the header (AUDIT #20, fixed 2026-12-23).
-- **npm audit: production clean, 4 high dev-only parse5 entries.**
-  `npm audit --omit=dev` reports 0 vulnerabilities. Full `npm audit`
-  reports 4 high severity entries for `parse5` 7.x via
-  `jest-environment-jsdom` → `jsdom`/`@types/jsdom` (test-only). ADR-0002
-  records why it is not forced: the patched parse5 8.1.1 is outside jsdom's
-  `^7.3.0` range and a major override is untested outside the production
-  surface.
-- **Dependabot alerts:** the 34 alerts recorded on 2026-09-18 predated the
-  SDK 57 lockfile. The 2026-12-23 SDK 58 upgrade resolves a fresh lockfile
-  with scoped `plist`/`minimatch`/`glob` overrides (semver and
+- 2 upstream warnings remain (starlette/anyio, SpeechRecognition/aifc).
+  They are not suppressible at this repo without hiding upstream defects.
+- Optional API-key auth is not sent by the frontend. Setting
+  `SCAMSHIELD_API_KEY` protects every application endpoint except
+  `/health/`. The current frontend does not send `X-API-Key`, so leave it
+  unset until the app adds the header (AUDIT #20, fixed 2026-12-23).
+- npm audit: production clean, 4 high dev-only parse5 entries.
+  `npm audit --omit=dev` reports 0 vulnerabilities. Full `npm audit` reports
+  4 high severity entries for `parse5` 7.x via `jest-environment-jsdom` →
+  `jsdom`/`@types/jsdom` (test-only). ADR-0002 records why it is not forced:
+  the patched parse5 8.1.1 is outside jsdom's `^7.3.0` range, and a major
+  override is untested outside the production surface.
+- Dependabot alerts: the 34 alerts recorded on 2026-09-18 predated the SDK
+  57 lockfile. The 2026-12-23 SDK 58 upgrade resolves a fresh lockfile with
+  scoped `plist`/`minimatch`/`glob` overrides (semver and
   decode-uri-component clear in the fresh lock) and a clean production
-  audit; Dependabot re-scans after push, so see the Security tab for the
+  audit. Dependabot re-scans after push, so see the Security tab for the
   live list.
 
 ## License audit (2026-09-18, pre-2026-12 lock)
 
-Backend: 95 installed distributions scanned on 2026-09-18: MIT / BSD /
-Apache-2.0 / PSF plus certifi, orjson, pathspec, tqdm under MPL-2.0
-(file-level copyleft, no conflict with the repository MIT license). The
-2026-12-23 lock removes gradio/evaluate/orjson/pillow/multidict and adds
-accelerate and psutil; a fresh full license scan has not been re-run.
+Backend: 95 installed distributions scanned on 2026-09-18, covering MIT,
+BSD, Apache-2.0 and PSF, plus certifi, orjson, pathspec and tqdm under
+MPL-2.0 (file-level copyleft, no conflict with the repository MIT license).
+The 2026-12-23 lock removes gradio/evaluate/orjson/pillow/multidict and
+adds accelerate and psutil. A fresh full license scan has not been re-run.
+
 Frontend: the Expo SDK and its key libraries (React, React Native, Jest,
-testing library) are MIT. LICENSE (MIT) verified intact, warranty
-disclaimer present.
+testing library) are MIT. LICENSE (MIT) was verified intact, and the
+warranty disclaimer is present.
